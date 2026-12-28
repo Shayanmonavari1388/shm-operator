@@ -259,3 +259,8 @@ class Store:
                 "SELECT ts,task_id,event,detail FROM audit ORDER BY id DESC LIMIT ?",
                 (limit,)).fetchall()
         return [dict(r) for r in rows]
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
+            

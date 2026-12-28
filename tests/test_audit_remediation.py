@@ -178,7 +178,7 @@ class ToolDispatchTests(unittest.TestCase):
 
 class ApprovalBindingTests(unittest.TestCase):
     def test_fingerprint_mismatch_and_reuse_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             engine, _settings, _store = make_engine(tmp)
             task = Task(id="t1", instruction="delete",
                         status="waiting_approval",
@@ -199,7 +199,7 @@ class ApprovalBindingTests(unittest.TestCase):
 
 class CheckpointResumeTests(unittest.TestCase):
     def test_resume_skips_done_and_never_repeats_running(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             engine, _settings, store = make_engine(tmp)
             target = Path(tmp) / "out.txt"
             store.save_task({
@@ -263,7 +263,7 @@ class EcosystemProviderTests(unittest.TestCase):
 
 class MCPTests(unittest.TestCase):
     def test_mcp_stdio_roundtrip_and_approval_gate(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             server = Path(tmp) / "fake_mcp.py"
             server.write_text(
                 "import json,sys\n"
@@ -380,12 +380,14 @@ class ResponsesAPITests(unittest.TestCase):
 
 class DelegateAgentTests(unittest.TestCase):
     def test_muse_cli_delegation_argv_and_approval(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
             fake = bin_dir / "muse"
             fake.write_text("#!/bin/sh\necho \"muse did: $*\"\n")
             fake.chmod(0o755)
+            if os.name == "nt":
+                (bin_dir / "muse.bat").write_text("@echo muse did: %*\r\n")
             settings = Settings(allowed_dirs=[tmp])
             tools = Tools(PermissionManager(settings))
             blocked = tools.dispatch("delegate_agent", {

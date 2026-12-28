@@ -53,6 +53,11 @@ follow [Semantic Versioning](https://semver.org/).
 - Inbound OpenAI-compatible /v1 endpoint and A2A agent card so other
   agents can connect to Operator.
 
+### Fixed
+
+- Windows CI: temp-directory cleanup no longer fails on open SQLite files (Store.close() added), and the delegate test uses a muse.bat fake on Windows.
+- Real Operator icon as favicon, header logo and served /icon.png.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
@@ -78,5 +83,6 @@ follow [Semantic Versioning](https://semver.org/).
   (honestly labeled).
 - Windows acceptance command: `python -m shm_operator acceptance`.
 
-[Unreleased]: https://github.com/shayanmonavari1388/shm-operator/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Shayanmonavari1388/shm-operator/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Shayanmonavari1388/shm-operator/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/shayanmonavari1388/shm-operator/releases/tag/v0.1.0
