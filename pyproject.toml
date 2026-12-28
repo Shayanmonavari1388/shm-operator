@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shm-operator"
+version = "0.1.0"
+description = "Sh.M Operator — universal AI computer agent for Windows, by Shayan Monavari (Sh.M)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Shayan Monavari" }]
+keywords = ["computer-use", "desktop-agent", "windows", "automation", "openrouter", "ollama"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Desktop Environment",
+]
+
+# Core runs on the Python standard library only. These extras add the
+# Windows desktop backends; the installer/build scripts install them.
+[project.optional-dependencies]
+desktop = [
+    "pywinauto>=0.6.8; sys_platform == 'win32'",
+    "Pillow>=10.0",
+    "psutil>=5.9",
+    "playwright>=1.44",
+]
+
+[project.scripts]
+shm-operator = "shm_operator.__main__:main"
+
+[project.urls]
+Homepage = "https://shm.shayanmonavari.ir"
+"Shayan Monavari" = "https://shayanmonavari.ir"
+Source = "https://github.com/shayanmonavari1388/shm-operator"
+Releases = "https://github.com/shayanmonavari1388/shm-operator/releases"
+
+# shm_operator and its computer_use subpackage.
+[tool.setuptools.packages.find]
+include = ["shm_operator*"]
+
+# The single-file UI and the product icon ship inside the wheel/sdist too.
+# (In a source checkout the server reads ui/index.html next to the package;
+# the PyInstaller builds bundle the same files via installer/operator.spec.)
+[tool.setuptools.data-files]
+"share/shm-operator/ui" = ["ui/index.html"]
+"share/shm-operator/assets" = ["assets/icon.svg", "assets/icon.png", "assets/icon-256.png", "assets/icon.ico"]

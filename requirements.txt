@@ -1,0 +1,6 @@
+# Sh.M Operator core runs on the Python standard library only.
+# Optional Windows/desktop extras (installed by installer/build-windows.ps1):
+pywinauto>=0.6.8; sys_platform == "win32"
+Pillow>=10.0
+psutil>=5.9
+playwright>=1.44

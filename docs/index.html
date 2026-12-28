@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" id="root">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sh.M Operator — Universal AI Computer Agent for Windows | Shayan Monavari (Sh.M)</title>
+<meta name="description" content="Sh.M Operator by Shayan Monavari (Sh.M): tell your Windows computer what to do in natural language. Any AI provider — OpenRouter, FreeLLMAPI, OpenAI, Claude, Gemini, Groq, Ollama or your own endpoint. Approval gates, local interface, honest reports.">
+<link rel="icon" type="image/png" href="icon.png">
+<meta property="og:title" content="Sh.M Operator — Shayan Monavari (Sh.M)">
+<meta property="og:description" content="Universal AI computer agent for Windows. Any provider, approval gates, honest reports.">
+<meta property="og:image" content="icon.png">
+<style>
+:root{
+  --bg:#14100c; --panel:#1e1913; --panel2:#282017; --line:#3d3222;
+  --text:#f2e8d8; --muted:#b8a888; --gold:#d9a441; --gold2:#b57f22;
+  --ok:#7fb069; --radius:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65}
+a{color:var(--gold);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1020px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+.nav{display:flex;align-items:center;gap:14px;padding:14px 0;flex-wrap:wrap}
+.nav img{width:40px;height:40px;border-radius:10px}
+.brand{font-weight:700;font-size:1.1rem;color:var(--text)}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+.nav .spacer{flex:1}
+.nav a{color:var(--muted);margin-inline-start:18px}
+.nav a:hover{color:var(--gold);text-decoration:none}
+.langbtn{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:999px;padding:6px 16px;cursor:pointer;font:inherit;margin-inline-start:18px}
+.langbtn:hover{border-color:var(--gold)}
+.hero{padding:64px 0 40px;text-align:center}
+.hero img{width:128px;height:128px;border-radius:28px}
+.hero h1{font-size:2.6rem;margin:18px 0 6px}
+.hero .tag{color:var(--gold);font-size:1.15rem;margin:0 0 14px}
+.hero p.lead{color:var(--muted);max-width:720px;margin:0 auto 28px}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 26px;border-radius:999px;font-weight:600;
+  border:1px solid var(--gold2);color:var(--text);background:var(--panel2)}
+.btn:hover{text-decoration:none;border-color:var(--gold)}
+.btn.primary{background:var(--gold);color:#1e1913;border-color:var(--gold)}
+.btn.primary:hover{background:var(--gold2);color:#f2e8d8}
+section{padding:36px 0}
+h2{font-size:1.6rem;border-bottom:1px solid var(--line);padding-bottom:10px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.card h3{margin:0 0 8px;color:var(--gold);font-size:1.05rem}
+.card p{margin:0;color:var(--muted)}
+.card code,.mono{font-family:Consolas,"Cascadia Mono",monospace;color:var(--text);
+  background:var(--panel2);padding:1px 6px;border-radius:6px;font-size:.92em}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px;overflow-x:auto;direction:ltr;text-align:left}
+pre code{font-family:Consolas,"Cascadia Mono",monospace;color:var(--text);font-size:.92rem}
+table{width:100%;border-collapse:collapse;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+th,td{padding:12px 16px;text-align:start;border-bottom:1px solid var(--line)}
+th{color:var(--gold);background:var(--panel2)}
+tr:last-child td{border-bottom:none}
+details{background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 20px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--muted);margin:10px 0 4px}
+.note{border:1px solid var(--gold2);border-radius:var(--radius);
+  background:var(--panel);padding:16px 20px;color:var(--muted)}
+footer{border-top:1px solid var(--line);background:var(--panel);
+  padding:28px 0;color:var(--muted);text-align:center}
+[lang="fa"]{display:none}
+html[dir="rtl"] body{font-family:Tahoma,"Segoe UI",system-ui,sans-serif}
+html[dir="rtl"] [lang="fa"]{display:block}
+html[dir="rtl"] [lang="en"]{display:none}
+html[dir="rtl"] span[lang="fa"],html[dir="rtl"] a[lang="fa"]{display:inline}
+span[lang="fa"],a[lang="fa"]{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <img src="icon.png" alt="Sh.M Operator icon">
+    <div class="brand">Sh.M Operator
+      <small>Shayan Monavari (Sh.M)</small>
+    </div>
+    <div class="spacer"></div>
+    <a href="#download"><span lang="en">Download</span><span lang="fa">دانلود</span></a>
+    <a href="#providers"><span lang="en">Providers</span><span lang="fa">Providerها</span></a>
+    <a href="#faq"><span lang="en">FAQ</span><span lang="fa">پرسش‌های رایج</span></a>
+    <a href="https://github.com/shayanmonavari1388/shm-operator">GitHub</a>
+    <button class="langbtn" id="langToggle" type="button">فارسی</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <img src="icon.png" alt="Sh.M Operator icon">
+    <h1>Sh.M Operator</h1>
+    <p class="tag" lang="en">Universal AI computer agent for Windows</p>
+    <p class="tag" lang="fa">ایجنت هوش مصنوعی کنترل کامپیوتر ویندوز</p>
+    <p class="lead" lang="en">Tell it what to do in natural language. It plans the steps,
+      operates the desktop — apps, windows, mouse, keyboard, files, PowerShell,
+      browser, VS Code — verifies the result, recovers from failures, and reports
+      honestly. Not tied to any single AI provider.</p>
+    <p class="lead" lang="fa">با زبان طبیعی دستور بده؛ خودش برنامه‌ریزی می‌کند، روی دسکتاپ کار
+      انجام می‌دهد — برنامه‌ها، پنجره‌ها، موس، کیبورد، فایل‌ها، PowerShell، مرورگر،
+      VS Code — نتیجه را بررسی می‌کند، از خطاها برمی‌گردد و صادقانه گزارش می‌دهد.
+      به هیچ ارائه‌دهنده خاصی وابسته نیست.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/shayanmonavari1388/shm-operator/releases">
+        <span lang="en">Download for Windows</span><span lang="fa">دانلود برای ویندوز</span></a>
+      <a class="btn" href="https://github.com/shayanmonavari1388/shm-operator">
+        <span lang="en">View source</span><span lang="fa">مشاهده سورس</span></a>
+      <a class="btn" href="https://shm.shayanmonavari.ir">
+        <span lang="en">More Sh.M products</span><span lang="fa">محصولات دیگر Sh.M</span></a>
+    </div>
+  </div>
+
+  <section id="features">
+    <h2 lang="en">What it can do</h2>
+    <h2 lang="fa">چه کارهایی می‌کند؟</h2>
+    <div class="grid">
+      <div class="card">
+        <h3 lang="en">Computer Use Runtime</h3><h3 lang="fa">Computer Use Runtime</h3>
+        <p lang="en">Observes the live desktop, controls native apps through Windows
+          UI Automation first, Win32 input next, and vision grounding only when
+          accessibility is insufficient. Every action is verified before and after.</p>
+        <p lang="fa">دسکتاپ زنده را مشاهده می‌کند، برنامه‌های بومی را اول با Windows UI
+          Automation، بعد با ورودی Win32 و فقط وقتی دسترس‌پذیری کافی نیست با مدل
+          بینایی کنترل می‌کند. هر اقدام قبل و بعد بررسی می‌شود.</p>
+      </div>
+      <div class="card">
+        <h3 lang="en">You stay in control</h3><h3 lang="fa">کنترل دست توست</h3>
+        <p lang="en">Destructive actions, installs and privileged commands ask for your
+          approval. A visible STOP banner and <code>Ctrl+Alt+Esc</code> return control instantly.</p>
+        <p lang="fa">کارهای مخرب، نصب‌ها و دستورهای حساس از تو تأیید می‌گیرند. بنر STOP
+          و <code>Ctrl+Alt+Esc</code> کنترل را فوراً برمی‌گردانند.</p>
+      </div>
+      <div class="card">
+        <h3 lang="en">Files, shell, code</h3><h3 lang="fa">فایل، شل، کد</h3>
+        <p lang="en">Reads and writes inside allowed directories, inspects coding projects,
+          runs PowerShell/CMD, installs software with <code>winget</code> after approval.</p>
+        <p lang="fa">داخل پوشه‌های مجاز فایل می‌خواند و می‌نویسد، پروژه‌های کدنویسی را
+          بررسی می‌کند، PowerShell/CMD اجرا می‌کند و با تأیید تو با <code>winget</code> نصب می‌کند.</p>
+      </div>
+      <div class="card">
+        <h3 lang="en">Queue, memory, audit</h3><h3 lang="fa">صف، حافظه، حسابرسی</h3>
+        <p lang="en">Task queue with pause/resume/cancel, step log, execution history,
+          persistent project/user memory and an audit log — all stored locally.</p>
+        <p lang="fa">صف کار با توقف/ادامه/لغو، لاگ مراحل، تاریخچه اجرا، حافظه پایدار
+          پروژه و کاربر و لاگ حسابرسی — همه به‌صورت محلی.</p>
+      </div>
+      <div class="card">
+        <h3 lang="en">Works with no key</h3><h3 lang="fa">بدون کلید هم کار می‌کند</h3>
+        <p lang="en">Common requests run through a deterministic local planner, honestly
+          labeled. Full natural-language planning uses the model you choose.</p>
+        <p lang="fa">درخواست‌های رایج با برنامه‌ریز محلی قطعی انجام می‌شوند و صادقانه
+          برچسب می‌خورند. برنامه‌ریزی کامل با مدل انتخابی خودت است.</p>
+      </div>
+      <div class="card">
+        <h3 lang="en">Private by design</h3><h3 lang="fa">حریم خصوصی در طراحی</h3>
+        <p lang="en">Interface on <code>127.0.0.1</code> with a per-launch token. Keys in Windows
+          Credential Manager, redacted from logs, sent only to your provider.</p>
+        <p lang="fa">رابط روی <code>127.0.0.1</code> با توکن مخصوص هر اجرا. کلیدها در Windows
+          Credential Manager، حذف‌شده از لاگ، و فقط برای Provider خودت فرستاده می‌شوند.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="providers">
+    <h2 lang="en">Providers &amp; aggregators — unlimited</h2>
+    <h2 lang="fa">Providerها و Aggregatorها — نامحدود</h2>
+    <table>
+      <tr>
+        <th><span lang="en">Type</span><span lang="fa">نوع</span></th>
+        <th><span lang="en">Built in</span><span lang="fa">داخلی</span></th>
+      </tr>
+      <tr>
+        <td><span lang="en">Aggregators</span><span lang="fa">Aggregatorها</span></td>
+        <td><strong>OpenRouter</strong>, <strong>FreeLLMAPI</strong> (local, <code>http://localhost:3001/v1</code>, model <code>auto</code>)</td>
+      </tr>
+      <tr>
+        <td><span lang="en">Direct</span><span lang="fa">مستقیم</span></td>
+        <td>OpenAI, Anthropic Claude, Google AI Studio (Gemini), Groq, Together AI, Fireworks AI, DeepSeek, Qwen</td>
+      </tr>
+      <tr>
+        <td><span lang="en">Local</span><span lang="fa">محلی</span></td>
+        <td>Ollama</td>
+      </tr>
+      <tr>
+        <td><span lang="en">Custom</span><span lang="fa">دلخواه</span></td>
+        <td><span lang="en">Any OpenAI-compatible endpoint: LM Studio, vLLM, llama.cpp server, LiteLLM, your own gateway</span><span lang="fa">هر سرویس OpenAI-compatible: LM Studio، vLLM، سرور llama.cpp، LiteLLM یا گیت‌وی خودت</span></td>
+      </tr>
+    </table>
+    <p lang="en" style="color:var(--muted)">Per-task provider and model selection, automatic
+      fallback across your ordered list, live model catalogs from each provider,
+      and honest capability flags — vision is only claimed for models marked as supporting it.</p>
+    <p lang="fa" style="color:var(--muted)">انتخاب Provider و مدل برای هر کار، جابه‌جایی خودکار
+      به بعدی در فهرست تو هنگام خطا، فهرست زنده مدل‌ها از خود هر سرویس و پرچم‌های
+      توانایی صادقانه — بینایی فقط برای مدل‌هایی ادعا می‌شود که پشتیبانی‌شان مشخص است.</p>
+  </section>
+
+  <section id="download">
+    <h2 lang="en">Download &amp; install</h2>
+    <h2 lang="fa">دانلود و نصب</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Windows</h3>
+        <p lang="en">Download <code>ShM-Operator-Setup.exe</code> from
+          <a href="https://github.com/shayanmonavari1388/shm-operator/releases">Releases</a>,
+          accept the FA/EN license, keep the desktop shortcut, launch, then pick a
+          provider in Model Manager. Per-user install, no admin rights, uninstaller included.</p>
+        <p lang="fa">فایل <code>ShM-Operator-Setup.exe</code> را از
+          <a href="https://github.com/shayanmonavari1388/shm-operator/releases">Releases</a>
+          دانلود کن، لایسنس فارسی/انگلیسی را بپذیر، میان‌بر دسکتاپ را نگه دار، اجرا کن و
+          در Model Manager یک Provider انتخاب کن. نصب کاربری، بدون دسترسی مدیر، با حذف‌کننده.</p>
+      </div>
+      <div class="card">
+        <h3>Linux x86_64</h3>
+        <p lang="en">One-file AppImage for all distros, or the tar.gz with desktop entry,
+          icon and per-user <code>install.sh</code>. Interface, providers, files and shell
+          work; Windows desktop control does not.</p>
+        <p lang="fa">AppImage تک‌فایلی برای همه توزیع‌ها، یا tar.gz با فایل دسکتاپ، آیکن و
+          <code>install.sh</code> کاربری. رابط کاربری، Providerها، فایل‌ها و شل کار می‌کنند؛
+          کنترل دسکتاپ ویندوز نه.</p>
+        <pre><code>chmod +x ShM-Operator-x86_64.AppImage
+./ShM-Operator-x86_64.AppImage</code></pre>
+      </div>
+      <div class="card">
+        <h3>macOS</h3>
+        <p lang="en"><strong>Untested / unsigned.</strong> The zip is built by
+          <code>installer/build-macos.sh</code> but not yet verified on a real Mac and not
+          code-signed: right-click → Open on first launch.</p>
+        <p lang="fa"><strong>تست‌نشده / بدون امضا.</strong> فایل zip با
+          <code>installer/build-macos.sh</code> ساخته می‌شود اما هنوز روی مک واقعی بررسی نشده و
+          امضا نشده است: در اجرای اول راست‌کلیک ← Open.</p>
+      </div>
+      <div class="card">
+        <h3><span lang="en">From source</span><span lang="fa">از سورس</span></h3>
+        <p lang="en">Python 3.11+, standard library core:</p>
+        <p lang="fa">پایتون 3.11 به بالا، هسته با کتابخانه استاندارد:</p>
+        <pre><code>git clone https://github.com/shayanmonavari1388/shm-operator.git
+cd shm-operator
+python -m shm_operator</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2 lang="en">Frequently asked questions</h2>
+    <h2 lang="fa">پرسش‌های رایج</h2>
+
+    <details>
+      <summary><span lang="en">Which AI provider do I need?</span><span lang="fa">به کدام Provider نیاز دارم؟</span></summary>
+      <p lang="en">Any of them — or none for common requests. OpenRouter and FreeLLMAPI
+        aggregators, direct APIs (OpenAI, Claude, Gemini, Groq, Together, Fireworks,
+        DeepSeek, Qwen), local Ollama, and unlimited custom OpenAI-compatible endpoints
+        are all supported, with per-task selection and automatic fallback.</p>
+      <p lang="fa">هرکدام — یا برای درخواست‌های رایج هیچ‌کدام. Aggregatorهای OpenRouter و
+        FreeLLMAPI، APIهای مستقیم (OpenAI، Claude، Gemini، Groq، Together، Fireworks،
+        DeepSeek، Qwen)، Ollama محلی و Provider دلخواه نامحدود پشتیبانی می‌شوند، با
+        انتخاب برای هر کار و جابه‌جایی خودکار هنگام خطا.</p>
+    </details>
+
+    <details>
+      <summary><span lang="en">Where do my API keys go?</span><span lang="fa">کلیدهای API کجا می‌روند؟</span></summary>
+      <p lang="en">Into Windows Credential Manager (or your environment variables), never
+        into plain-text settings or logs. Requests go only to the provider you selected.</p>
+      <p lang="fa">داخل Windows Credential Manager (یا متغیرهای محیطی خودت)، هرگز در فایل
+        تنظیمات متنی یا لاگ. درخواست‌ها فقط به Provider انتخابی تو می‌روند.</p>
+    </details>
+
+    <details>
+      <summary><span lang="en">Can it do something destructive without asking?</span><span lang="fa">می‌تواند بدون پرسیدن کار مخرب بکند؟</span></summary>
+      <p lang="en">Destructive actions, software installs and privileged commands require
+        your explicit approval in the UI. File access is limited to allowed directories,
+        and the STOP banner / Ctrl+Alt+Esc always returns control to you.</p>
+      <p lang="fa">کارهای مخرب، نصب نرم‌افزار و دستورهای حساس تأیید صریح تو را در رابط
+        کاربری می‌خواهند. دسترسی فایل به پوشه‌های مجاز محدود است و بنر STOP /
+        Ctrl+Alt+Esc همیشه کنترل را به تو برمی‌گرداند.</p>
+    </details>
+
+    <details>
+      <summary><span lang="en">Does it work on Linux or macOS?</span><span lang="fa">روی لینوکس یا مک کار می‌کند؟</span></summary>
+      <p lang="en">Windows is the main platform. The Linux AppImage/tar.gz runs the
+        interface, providers, files and shell, but not Windows desktop control, and does
+        not bundle the Playwright browser backend. The macOS build is untested and unsigned.</p>
+      <p lang="fa">ویندوز پلتفرم اصلی است. AppImage و tar.gz لینوکس رابط کاربری،
+        Providerها، فایل‌ها و شل را اجرا می‌کنند اما کنترل دسکتاپ ویندوز را نه، و بک‌اند
+        مرورگر Playwright داخلشان نیست. بیلد مک تست‌نشده و بدون امضاست.</p>
+    </details>
+
+    <details>
+      <summary><span lang="en">Is it free and open source?</span><span lang="fa">رایگان و متن‌باز است؟</span></summary>
+      <p lang="en">Yes — MIT License, by Shayan Monavari (Sh.M). Source, releases and the
+        architecture document are on
+        <a href="https://github.com/shayanmonavari1388/shm-operator">GitHub</a>;
+        more products at <a href="https://shm.shayanmonavari.ir">shm.shayanmonavari.ir</a>.</p>
+      <p lang="fa">بله — مجوز MIT، ساخته شایان منوری (Sh.M). سورس، نسخه‌ها و سند معماری در
+        <a href="https://github.com/shayanmonavari1388/shm-operator">GitHub</a> است؛
+        محصولات بیشتر در <a href="https://shm.shayanmonavari.ir">shm.shayanmonavari.ir</a>.</p>
+    </details>
+  </section>
+
+  <section>
+    <div class="note">
+      <strong lang="en">Honest limitations:</strong>
+      <strong lang="fa">محدودیت‌های صادقانه:</strong>
+      <span lang="en">Windows UI Automation, input injection and the installer need
+        verification on a real Windows 11 machine. Vision planning is opt-in and depends
+        on your model's real capability. Voice, wake word, multi-agent collaboration,
+        scheduling, remote access and Telegram are designed for but not in this release.</span>
+      <span lang="fa">UI Automation ویندوز، تزریق ورودی و نصب‌کننده باید روی ویندوز 11 واقعی
+        بررسی شوند. برنامه‌ریزی بینایی اختیاری است و به توان واقعی مدل تو بستگی دارد. صدا،
+        کلمه بیدارباش، همکاری چندایجنت، زمان‌بندی، دسترسی راه دور و تلگرام پیش‌بینی
+        شده‌اند اما در این نسخه نیستند.</span>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Sh.M Operator</strong> —
+      <span lang="en">by</span><span lang="fa">ساخته</span>
+      Shayan Monavari (Sh.M) · MIT License</p>
+    <p>
+      <a href="https://shayanmonavari.ir">shayanmonavari.ir</a> ·
+      <a href="https://shm.shayanmonavari.ir">shm.shayanmonavari.ir</a> ·
+      <a href="https://github.com/shayanmonavari1388/shm-operator">GitHub</a> ·
+      <a href="https://github.com/shayanmonavari1388/shm-operator/releases">
+        <span lang="en">Releases</span><span lang="fa">نسخه‌ها</span></a>
+    </p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.getElementById("root");
+  var btn = document.getElementById("langToggle");
+  function setLang(fa) {
+    root.lang = fa ? "fa" : "en";
+    root.dir = fa ? "rtl" : "ltr";
+    btn.textContent = fa ? "English" : "فارسی";
+    try { localStorage.setItem("shm-operator-lang", fa ? "fa" : "en"); } catch (e) {}
+  }
+  btn.addEventListener("click", function () { setLang(root.lang !== "fa"); });
+  var saved = null;
+  try { saved = localStorage.getItem("shm-operator-lang"); } catch (e) {}
+  if (saved === "fa" || (!saved && (navigator.language || "").toLowerCase().indexOf("fa") === 0)) {
+    setLang(true);
+  }
+})();
+</script>
+</body>
+</html>

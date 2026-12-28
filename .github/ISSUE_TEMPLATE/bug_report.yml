@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in Sh.M Operator does not work as expected.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste real API keys, tokens or
+        personal data.** For security problems, use the private route in
+        SECURITY.md instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Sh.M Operator version
+      description: From the interface, the installer, or the release tag (for example 0.1.0).
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform and install type
+      options:
+        - Windows 11 — ShM-Operator-Setup.exe
+        - Windows 10 — ShM-Operator-Setup.exe
+        - Linux x86_64 — AppImage
+        - Linux x86_64 — tar.gz
+        - macOS — zip (untested/unsigned)
+        - From source (python -m shm_operator)
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and model (if relevant)
+      placeholder: "OpenRouter / model name, Ollama / llama3.1, local planner, ..."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you asked Operator to do, what it did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch Sh.M Operator
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Step log / error text
+      description: Paste the relevant step log or error. Redact keys, tokens and personal paths first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed API keys, tokens and personal data from this report.
+          required: true
+        - label: This is not a security vulnerability (those go through SECURITY.md).
+          required: true

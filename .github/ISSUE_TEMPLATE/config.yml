@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/shayanmonavari1388/shm-operator/security/advisories/new
+    about: Report security problems privately — never in a public issue, and never with real API keys.
+  - name: Sh.M products
+    url: https://shm.shayanmonavari.ir
+    about: Other products by Shayan Monavari (Sh.M).
+  - name: Shayan Monavari
+    url: https://shayanmonavari.ir
+    about: Personal site of Shayan Monavari.

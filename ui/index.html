@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sh.M Operator</title>
+<style>
+:root{--bg:#14100c;--panel:#1e1913;--panel2:#282017;--line:#3d3222;--text:#f2e8d8;
+--muted:#b8a888;--gold:#d9a441;--gold2:#b57f22;--ok:#7fb069;--bad:#d1603d;--radius:14px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#2b2113,var(--bg));
+color:var(--text);font:15px/1.55 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line)}
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,var(--gold),var(--gold2));
+display:grid;place-items:center;color:#1c1408;font-weight:800}
+h1{font-size:19px;margin:0}h1 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.spacer{flex:1}.pill{border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:13px}
+.pill b{color:var(--gold)}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;
+padding:8px 14px;cursor:pointer;font:inherit}button:hover{border-color:var(--gold)}
+button.primary{background:linear-gradient(145deg,var(--gold),var(--gold2));color:#1c1408;font-weight:700;border:0}
+button.danger{border-color:#6e3524;color:#f0a58c}button.stop{background:#5c2417;color:#ffd9cc;font-weight:700}
+nav{display:flex;gap:8px;padding:14px 22px 0;flex-wrap:wrap}
+nav button.active{background:var(--gold);color:#1c1408;font-weight:700;border-color:var(--gold)}
+main{padding:18px 22px 40px;max-width:1180px;margin:auto}
+section{display:none}section.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+.big{font-size:22px;font-weight:700}.muted{color:var(--muted)}
+textarea,input,select{width:100%;background:#171209;color:var(--text);border:1px solid var(--line);
+border-radius:10px;padding:10px 12px;font:inherit;margin:4px 0 10px}
+label{font-size:13px;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
+.task{border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin:12px 0;background:var(--panel)}
+.status{font-weight:700}.completed{color:var(--ok)}.failed,.cancelled{color:var(--bad)}
+.running,.planning,.waiting_approval{color:var(--gold)}
+pre{white-space:pre-wrap;word-break:break-word;background:#171209;border:1px solid var(--line);
+border-radius:10px;padding:10px;font-size:13px;max-height:300px;overflow:auto}
+.provider{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);
+border-radius:var(--radius);padding:14px;margin:10px 0;background:var(--panel)}
+.provider .meta{flex:1;min-width:220px}.tag{display:inline-block;border:1px solid var(--line);
+border-radius:999px;padding:1px 9px;font-size:12px;color:var(--gold);margin-inline-end:6px}
+img.shot{max-width:100%;border-radius:12px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start}
+[dir="rtl"] body{font-family:"Segoe UI",Tahoma,system-ui,sans-serif}
+.chatmsg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.chatmsg.user{border-color:var(--gold2)}
+.logo svg{width:26px;height:26px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-label="Sh.M"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <rect x="4" y="4" width="40" height="40" rx="10" fill="#1c1408"/>
+    <path d="M14 32V16l10 9 10-9v16" stroke="#d9a441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="34" cy="34" r="3.5" fill="#d9a441"/></svg></div>
+  <h1>Sh.M Operator<small data-i18n="subtitle">Universal computer agent</small></h1>
+  <div class="spacer"></div>
+  <span class="pill" id="activePill">provider: <b>…</b></span>
+  <span class="pill" id="sysPill">system: …</span>
+  <button onclick="toggleLang()" id="langBtn">فارسی</button>
+  <button class="stop" onclick="emergencyStop()" data-i18n="emergency">Emergency stop</button>
+</header>
+<nav>
+  <button data-tab="dashboard" data-i18n="tab_dashboard" class="active">Dashboard</button>
+  <button data-tab="chat" data-i18n="tab_chat">Chat &amp; Tasks</button>
+  <button data-tab="models" data-i18n="tab_models">Model Manager</button>
+  <button data-tab="computer" data-i18n="tab_computer">Computer</button>
+  <button data-tab="memory" data-i18n="tab_memory">Memory</button>
+  <button data-tab="settings" data-i18n="tab_settings">Settings</button>
+</nav>
+<main>
+<section id="dashboard" class="active">
+  <div class="grid">
+    <div class="card"><h3>Agent status</h3><div class="big" id="agentStatus">idle</div>
+      <div class="muted" id="agentDetail">No active task</div></div>
+    <div class="card"><h3>Active provider / model</h3><div class="big" id="dashProvider">…</div>
+      <div class="muted" id="dashModel">…</div></div>
+    <div class="card"><h3>Resources</h3><div class="big" id="dashRes">…</div>
+      <div class="muted">CPU / RAM (cloud models keep local load low)</div></div>
+    <div class="card"><h3 data-i18n="queue">Task queue</h3><div class="big" id="dashQueue">0</div>
+      <div class="muted" id="dashQueueDetail"></div></div>
+    <div class="card"><h3>Active window</h3><div class="big" id="dashWindow" style="font-size:16px">…</div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Quick task</h3>
+    <textarea id="quickTask" rows="2" placeholder="Open VS Code, inspect my project, run the tests and report…"></textarea>
+    <button class="primary" onclick="submitTask('quickTask')">Run task</button>
+  </div>
+  <h3>Recent activity</h3><div id="recentTasks"></div>
+</section>
+
+<section id="chat">
+  <div class="card"><h3 data-i18n="chat">Chat</h3>
+    <div id="chatBox"></div>
+    <div class="row"><input id="chatText" style="flex:1;min-width:220px"
+      placeholder="Ask the operator…" onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="primary" onclick="sendChat()" data-i18n="send">Send</button>
+    <button onclick="clearChat()" data-i18n="clear">Clear</button></div>
+    <p class="muted" id="chatMsg"></p>
+  </div>
+  <div class="card" style="margin-top:14px"><h3 data-i18n="newTask">New task</h3>
+    <textarea id="taskText" rows="3" placeholder="Tell the operator what to do on this computer…"></textarea>
+    <div class="row">
+      <label>Provider <select id="taskProvider" style="width:auto"></select></label>
+      <label>Model (optional) <input id="taskModel" style="width:220px" placeholder="per-task model"></label>
+      <button class="primary" onclick="submitTask('taskText')">Run</button>
+    </div>
+    <p class="muted">Destructive, install and privileged actions always ask for your approval first.</p>
+  </div>
+  <div id="taskList"></div>
+</section>
+
+<section id="models">
+  <p class="muted">Unlimited providers and aggregators. Add any OpenAI-compatible endpoint
+  (OpenRouter, FreeLLMAPI, Groq, Together, Fireworks, DeepSeek, LM Studio, vLLM, LiteLLM…),
+  Anthropic, Google AI Studio, or local Ollama. Keys are stored in Windows Credential Manager,
+  never in settings files or logs.</p>
+  <div id="providerList"></div>
+  <div class="card"><h3>Add / edit provider</h3>
+    <div class="grid">
+      <label>ID<input id="pId" placeholder="my-provider"></label>
+      <label>Name<input id="pName" placeholder="My Provider"></label>
+      <label>Kind<select id="pKind">
+        <option value="openai-compatible">OpenAI-compatible</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic</option>
+        <option value="gemini">Google AI Studio (Gemini)</option>
+        <option value="ollama">Ollama (local)</option></select></label>
+      <label>Category<select id="pCategory">
+        <option value="provider">Provider</option>
+        <option value="aggregator">Aggregator</option>
+        <option value="local">Local</option>
+        <option value="custom">Custom</option></select></label>
+      <label>Base URL<input id="pUrl" placeholder="https://…/v1"></label>
+      <label>Model<input id="pModel" placeholder="model-id"></label>
+      <label>API key env var<input id="pEnv" placeholder="MY_API_KEY"></label>
+      <label>API key (stored securely)<input id="pKey" type="password" autocomplete="off"></label>
+    </div>
+    <label>Context tokens<input id="pContext" type="number" value="128000"></label>
+    <label><input type="checkbox" id="pText" checked style="width:auto"> Text</label>
+    <label><input type="checkbox" id="pTools" checked style="width:auto"> Tool calling</label>
+    <label><input type="checkbox" id="pVision" style="width:auto"> Vision</label>
+    <label><input type="checkbox" id="pStreaming" checked style="width:auto"> Streaming</label>
+    <label><input type="checkbox" id="pEnabled" checked style="width:auto"> Enabled</label>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" onclick="saveProvider()">Save provider</button>
+      <span class="muted" id="providerMsg"></span>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3 data-i18n="roles">Model per role</h3>
+    <p class="muted">Separate provider/model for planning, execution, coding,
+    vision and verification. Empty = active provider.</p>
+    <div id="roleList"></div>
+    <button class="primary" onclick="saveRoles()">Save role models</button>
+    <span class="muted" id="roleMsg"></span>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Fallback order</h3>
+    <p class="muted">Comma-separated provider IDs. On failure or rate limit the next provider
+    continues with the same task context.</p>
+    <input id="fallbackOrder">
+    <button onclick="saveFallback()">Save fallback order</button>
+  </div>
+</section>
+
+<section id="computer">
+  <p class="muted">Native Windows control: UI Automation first, Win32 fallback,
+  visual grounding only when accessibility is not enough, Playwright for the
+  browser. While the agent controls the computer a banner is shown;
+  <b>Ctrl+Alt+Esc</b> stops it immediately.</p>
+  <div class="row"><button class="primary" onclick="loadScreenshot()">Capture screenshot</button>
+  <button onclick="loadWindows()">List windows</button>
+  <button onclick="loadComputer()">Backends &amp; observe</button></div>
+  <div id="backendBox" style="margin-top:14px"></div>
+  <div id="shotBox" style="margin-top:14px"></div>
+  <div id="windowBox"></div>
+</section>
+
+<section id="memory">
+  <div class="card"><h3>Add memory</h3>
+    <div class="grid">
+      <label>Scope<input id="mScope" value="user"></label>
+      <label>Key<input id="mKey"></label>
+      <label>Value<input id="mValue"></label>
+    </div>
+    <button class="primary" onclick="addMemory()">Remember</button>
+    <div class="row" style="margin-top:10px">
+      <input id="mSearch" placeholder="Search memory" oninput="loadMemory()">
+      <button onclick="exportMemory()">Export JSON</button>
+      <label class="button">Import JSON<input id="mImport" type="file" accept=".json" hidden onchange="importMemory(this)"></label>
+      <button class="danger" onclick="clearMemory()">Delete all memory</button>
+    </div>
+    <p class="muted" id="memoryStats"></p>
+  </div>
+  <div id="memoryList" style="margin-top:14px"></div>
+</section>
+
+<section id="settings">
+  <div class="card"><h3>Security &amp; automation</h3>
+    <label><input type="checkbox" id="sDestructive" style="width:auto"> Approval before destructive actions</label><br>
+    <label><input type="checkbox" id="sInstall" style="width:auto"> Approval before installing software</label><br>
+    <label><input type="checkbox" id="sPrivileged" style="width:auto"> Approval before privileged commands</label><br>
+    <label><input type="checkbox" id="sVision" style="width:auto"> Vision (screenshots to the model)</label>
+    <label>Allowed directories (one per line)<textarea id="sDirs" rows="3"></textarea></label>
+    <label>Blocked applications (one per line)<textarea id="sBlocked" rows="2"></textarea></label>
+    <div class="grid">
+      <label>Max iterations<input id="sIter" type="number"></label>
+      <label>Task timeout (seconds)<input id="sTimeout" type="number"></label>
+      <label>Provider retries (rate limit)<input id="sRetries" type="number" min="0" max="5"></label>
+      <label>Approval timeout (seconds)<input id="sApprovalTimeout" type="number"></label>
+      <label>Language / زبان<select id="sLanguage">
+        <option value="en">English</option><option value="fa">فارسی</option></select></label>
+    </div>
+    <button class="primary" onclick="saveSettings()">Save settings</button>
+    <span class="muted" id="settingsMsg"></span>
+  </div>
+  <h3>Audit log</h3><div id="auditBox"></div>
+</section>
+</main>
+<script>
+const token=new URLSearchParams(location.search).get('token')||'';
+const H={'Content-Type':'application/json','X-Operator-Token':token};
+const api=(path,opts={})=>fetch(path,{headers:H,...opts}).then(async r=>{
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||r.status); return d;});
+const post=(path,body)=>api(path,{method:'POST',body:JSON.stringify(body||{})});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const I18N={
+ en:{subtitle:'Universal computer agent',emergency:'Emergency stop',
+  tab_dashboard:'Dashboard',tab_chat:'Chat & Tasks',tab_models:'Model Manager',
+  tab_computer:'Computer',tab_memory:'Memory',tab_settings:'Settings',
+  queue:'Task queue',chat:'Chat',send:'Send',clear:'Clear',newTask:'New task',
+  roles:'Model per role'},
+ fa:{subtitle:'ایجنت عمومی کامپیوتر',emergency:'توقف اضطراری',
+  tab_dashboard:'داشبورد',tab_chat:'چت و تسک‌ها',tab_models:'مدیریت مدل‌ها',
+  tab_computer:'کامپیوتر',tab_memory:'حافظه',tab_settings:'تنظیمات',
+  queue:'صف تسک',chat:'چت',send:'ارسال',clear:'پاک‌کردن',newTask:'تسک جدید',
+  roles:'مدل هر نقش'}};
+let lang=localStorage.getItem('shm-operator-lang')||'en';
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==='fa'?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const t=I18N[lang][el.dataset.i18n]; if(t)el.textContent=t;});
+  document.getElementById('langBtn').textContent=lang==='fa'?'English':'فارسی';
+}
+function toggleLang(){lang=lang==='fa'?'en':'fa';
+  localStorage.setItem('shm-operator-lang',lang);applyLang();
+  post('/api/settings',{language:lang}).catch(()=>{});}
+// One delegated handler for all generated controls: provider/model/memory
+// names are untrusted data and must never be interpolated into inline JS.
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]'); if(!b)return;
+  const a=b.dataset.action;
+  if(a==='task-pause')taskAction(b.dataset.id,'pause');
+  else if(a==='task-resume')taskAction(b.dataset.id,'resume');
+  else if(a==='task-cancel')taskAction(b.dataset.id,'cancel');
+  else if(a==='task-approve')taskAction(b.dataset.id,'approve',true);
+  else if(a==='task-deny')taskAction(b.dataset.id,'approve',false);
+  else if(a==='provider-use')setActive(b.dataset.id);
+  else if(a==='provider-test')testProvider(b.dataset.id);
+  else if(a==='provider-models')listModels(b.dataset.id);
+  else if(a==='provider-edit')editProvider(window._providers[b.dataset.id]);
+  else if(a==='provider-delete')deleteProvider(b.dataset.id);
+  else if(a==='provider-set-model')setProviderModel(b.dataset.id);
+  else if(a==='model-pick')pickModel(b.dataset.id,b.dataset.model);
+  else if(a==='memory-delete')deleteMemory(b.dataset.scope,b.dataset.key);
+  else if(a==='memory-edit'){mScope.value=b.dataset.scope;mKey.value=b.dataset.key;mValue.value=b.dataset.value;mValue.focus();}
+});
+document.addEventListener('input',e=>{
+  const el=e.target.closest('[data-model-search]');
+  if(el)renderModelList(el.dataset.modelSearch,el.value);
+});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active');
+  refresh();});
+
+async function refresh(){
+  try{
+    const s=await api('/api/status');
+    document.getElementById('activePill').innerHTML=`provider: <b>${esc(s.provider)}</b>`;
+    document.getElementById('sysPill').textContent=
+      `CPU ${s.system.cpu_percent??'—'}% · RAM ${s.system.ram_percent??'—'}%`;
+    document.getElementById('agentStatus').textContent=s.active_task?s.active_task.status:'idle';
+    document.getElementById('agentDetail').textContent=s.active_task?s.active_task.instruction:'No active task';
+    document.getElementById('dashProvider').textContent=s.provider;
+    document.getElementById('dashModel').textContent=s.model;
+    document.getElementById('dashRes').textContent=`${s.system.cpu_percent??'—'}% / ${s.system.ram_percent??'—'}%`;
+    document.getElementById('dashWindow').textContent=s.window.title||'—';
+    const q=s.queue||[];
+    document.getElementById('dashQueue').textContent=q.length;
+    document.getElementById('dashQueueDetail').textContent=
+      q.map(x=>x.status).join(' · ')+(s.emergency_stopped?' · emergency stop active':'');
+    const t=await api('/api/tasks');
+    const html=t.tasks.slice(0,20).map(taskHtml).join('')||'<p class="muted">No tasks yet.</p>';
+    document.getElementById('taskList').innerHTML=html;
+    document.getElementById('recentTasks').innerHTML=t.tasks.slice(0,5).map(taskHtml).join('');
+  }catch(e){console.warn(e)}
+}
+function taskHtml(t){
+  const steps=(t.steps||[]).map(s=>`<div>${s.status==='done'?'✓':s.status==='failed'?'✗':'•'}
+    <b>${esc(s.tool)}</b> <span class="muted">${esc(s.why||'')}</span></div>`).join('');
+  const approval=t.pending_approval?`<div class="card" style="border-color:var(--gold)">
+    <b>Approval needed:</b> ${esc(t.pending_approval.tool)} — ${esc(t.pending_approval.reason)}
+    <pre>${esc(JSON.stringify(t.pending_approval.args,null,2))}</pre>
+    <button class="primary" data-action="task-approve" data-id="${esc(t.id)}">Approve</button>
+    <button class="danger" data-action="task-deny" data-id="${esc(t.id)}">Deny</button></div>`:'';
+  const controls=['queued','running','planning','paused','waiting_approval'].includes(t.status)?
+    `<div class="row"><button data-action="task-pause" data-id="${esc(t.id)}">Pause</button>
+     <button data-action="task-resume" data-id="${esc(t.id)}">Resume</button>
+     <button class="danger" data-action="task-cancel" data-id="${esc(t.id)}">Cancel</button></div>`:'';
+  return `<div class="task"><div class="row"><span class="status ${esc(t.status)}">${esc(t.status)}</span>
+    <span>${esc(t.instruction)}</span><span class="muted">${esc(t.provider||'')} ${esc(t.model||'')}</span></div>
+    ${steps}${approval}${controls}
+    ${t.report&&t.report.summary?`<p>${esc(t.report.summary)}</p>`:''}
+    ${(t.log||[]).length?`<pre>${esc(t.log.slice(-15).join('\n'))}</pre>`:''}</div>`;
+}
+async function submitTask(id){
+  const text=document.getElementById(id).value.trim(); if(!text)return;
+  const body={instruction:text};
+  if(id==='taskText'){body.provider=document.getElementById('taskProvider').value||null;
+    body.model=document.getElementById('taskModel').value.trim()||null;}
+  await post('/api/tasks',body);document.getElementById(id).value='';refresh();
+}
+async function taskAction(id,action,approved){
+  await post(`/api/tasks/${id}/${action}`,approved===undefined?{}:{approved});refresh();}
+async function emergencyStop(){await post('/api/emergency-stop');refresh();}
+
+async function loadProviders(){
+  const d=await api('/api/providers');
+  window._providers={}; d.providers.forEach(p=>window._providers[p.id]=p);
+  renderRoles(d);
+  document.getElementById('taskProvider').innerHTML=
+    '<option value="">Active provider</option>'+d.providers.filter(p=>p.enabled)
+    .map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  document.getElementById('fallbackOrder').value=d.fallback_order.join(', ');
+  document.getElementById('providerList').innerHTML=d.providers.map(p=>`
+    <div class="provider"><div class="meta">
+      <b>${esc(p.name)}</b> ${p.id===d.active?'<span class="tag">active</span>':''}
+      <span class="tag">${esc(p.category||'provider')}</span>
+      <span class="tag">${esc(p.kind)}</span>
+      ${p.capabilities.text?'<span class="tag">text</span>':''}
+      ${p.capabilities.tools?'<span class="tag">tools</span>':''}
+      ${p.capabilities.vision?'<span class="tag">vision</span>':''}
+      ${p.capabilities.streaming?'<span class="tag">streaming</span>':''}
+      ${p.has_key?'<span class="tag">key set</span>':'<span class="tag">no key</span>'}
+      <div class="muted">${esc(p.base_url)} · model: <b>${esc(p.model)}</b>
+      ${p.notes?`<br>${esc(p.notes)}`:''}</div>
+      <div class="row"><input id="model-input-${esc(p.id)}" value="${esc(p.model)}"
+        style="width:260px" placeholder="model ID (manual entry allowed)">
+        <button data-action="provider-set-model" data-id="${esc(p.id)}">Set model</button></div>
+      <div id="models-${esc(p.id)}" class="muted"></div></div>
+      <div class="row">
+        <button data-action="provider-use" data-id="${esc(p.id)}">Use</button>
+        <button data-action="provider-test" data-id="${esc(p.id)}">Test</button>
+        <button data-action="provider-models" data-id="${esc(p.id)}">Models</button>
+        <button data-action="provider-edit" data-id="${esc(p.id)}">Edit</button>
+        <button class="danger" data-action="provider-delete" data-id="${esc(p.id)}">Delete</button>
+      </div></div>`).join('');
+}
+async function setActive(id){await post('/api/providers/active',{provider:id});loadProviders();refresh();}
+async function setProviderModel(id){
+  const model=document.getElementById('model-input-'+id).value.trim(); if(!model)return;
+  await post('/api/providers/model',{provider:id,model});loadProviders();refresh();}
+function renderRoles(d){
+  const roles=d.roles||['planning','execution','coding','vision','verification'];
+  const assigned=d.role_assignments||{};
+  document.getElementById('roleList').innerHTML=roles.map(role=>{
+    const cur=assigned[role]||{};
+    const opts='<option value="">Active provider</option>'+d.providers
+      .map(p=>`<option value="${esc(p.id)}" ${p.id===cur.provider?'selected':''}>${esc(p.name)}</option>`).join('');
+    return `<div class="row"><label style="min-width:110px">${esc(role)}</label>
+      <select id="role-provider-${role}" style="width:auto">${opts}</select>
+      <input id="role-model-${role}" value="${esc(cur.model||'')}" style="width:240px"
+        placeholder="model ID (optional)"></div>`;}).join('');
+}
+async function saveRoles(){
+  const assignments={};
+  ['planning','execution','coding','vision','verification'].forEach(role=>{
+    assignments[role]={provider:document.getElementById('role-provider-'+role).value,
+      model:document.getElementById('role-model-'+role).value.trim()};});
+  try{await post('/api/providers/roles',{role_assignments:assignments});
+    roleMsg.textContent='saved';}catch(e){roleMsg.textContent='failed: '+e.message;}
+}
+async function testProvider(id){
+  const box=document.getElementById('models-'+id);box.textContent='testing…';
+  try{const r=await post('/api/providers/test',{provider:id});
+    box.textContent=`ok — ${r.model}: ${r.reply} (${r.latency_ms} ms${r.models_available!=null?', '+r.models_available+' models':''})`;}
+  catch(e){box.textContent='failed: '+e.message;}}
+async function listModels(id){
+  const box=document.getElementById('models-'+id);box.textContent='loading models…';
+  try{const r=await post('/api/providers/models',{provider:id});
+    window._models=window._models||{}; window._models[id]=r.detailed||r.models.map(m=>({id:m}));
+    box.innerHTML=`<input placeholder="search ${r.models.length} models…" style="width:260px"
+      data-model-search="${esc(id)}"><div id="model-list-${esc(id)}"></div>`;
+    renderModelList(id,'');}
+  catch(e){box.textContent='failed: '+e.message;}}
+function renderModelList(id,query){
+  const box=document.getElementById('model-list-'+id); if(!box)return;
+  const all=(window._models||{})[id]||[];
+  const q=(query||'').toLowerCase();
+  const shown=all.filter(m=>m.id.toLowerCase().includes(q)).slice(0,80);
+  box.innerHTML=shown.map(m=>{
+    const caps=m.capabilities?Object.keys(m.capabilities).filter(k=>m.capabilities[k]).join('/'):'';
+    return `<button style="margin:2px" data-action="model-pick" data-id="${esc(id)}"
+      data-model="${esc(m.id)}" title="${esc(caps)}">${esc(m.id)}</button>`;}).join('')
+    +(all.length>shown.length?` … ${all.length} total`:'');
+}
+async function pickModel(id,model){
+  await post('/api/providers/model',{provider:id,model});loadProviders();refresh();}
+function editProvider(p){
+  pId.value=p.id;pName.value=p.name;pKind.value=p.kind;pCategory.value=p.category||'provider';
+  pUrl.value=p.base_url;pModel.value=p.model;pEnv.value=p.api_key_env||'';
+  pTools.checked=p.supports_tools;pVision.checked=p.supports_vision;pEnabled.checked=p.enabled;
+  pText.checked=p.supports_text!==false;pStreaming.checked=p.supports_streaming!==false;
+  pContext.value=p.context_tokens||128000;
+  window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});}
+async function saveProvider(){
+  const body={id:pId.value.trim(),name:pName.value.trim(),kind:pKind.value,
+    category:pCategory.value,base_url:pUrl.value.trim(),model:pModel.value.trim(),
+    api_key_env:pEnv.value.trim(),api_key:pKey.value,supports_tools:pTools.checked,
+    supports_vision:pVision.checked,enabled:pEnabled.checked,
+    supports_text:pText.checked,supports_streaming:pStreaming.checked,
+    context_tokens:+pContext.value||128000};
+  try{const r=await post('/api/providers',body);
+    providerMsg.textContent='saved'+(r.key_stored?` · key: ${r.key_stored}`:'');pKey.value='';
+    loadProviders();}catch(e){providerMsg.textContent='failed: '+e.message;}}
+async function deleteProvider(id){
+  if(!confirm('Delete provider '+id+'?'))return;
+  await post('/api/providers/delete',{provider:id});loadProviders();}
+async function saveFallback(){
+  const order=fallbackOrder.value.split(',').map(s=>s.trim()).filter(Boolean);
+  await post('/api/providers/fallback',{order});loadProviders();}
+
+async function loadScreenshot(){
+  const box=document.getElementById('shotBox');box.textContent='capturing…';
+  try{const r=await api('/api/screenshot');
+    box.innerHTML=`<img class="shot" src="data:image/png;base64,${r.png_base64}">`;}
+  catch(e){box.textContent='failed: '+e.message;}}
+async function loadWindows(){
+  const r=await api('/api/windows');
+  document.getElementById('windowBox').innerHTML=r.ok?
+    '<table>'+r.windows.map(w=>`<tr><td>${esc(w.title)}</td></tr>`).join('')+'</table>'
+    :`<p class="muted">${esc(r.stderr||'unavailable')}</p>`;}
+
+async function loadComputer(){
+  const box=document.getElementById('backendBox');box.textContent='observing…';
+  try{
+    const c=await api('/api/computer');
+    const obs=await post('/api/computer/observe',{});
+    const countTree=n=>n?1+(n.children||[]).reduce((a,x)=>a+countTree(x),0):0;
+    box.innerHTML='<div class="grid">'+c.backends.map(b=>
+      `<div class="card"><h3>${esc(b.name)}</h3><div class="big">${b.available?'available':'unavailable'}</div>
+       <div class="muted">${esc(b.reason||'')}</div></div>`).join('')+'</div>'
+      +`<p>Active window: <b>${esc(obs.active_window?obs.active_window.title:'—')}</b>
+        · windows: ${(obs.windows||[]).length}
+        · accessibility tree nodes: ${countTree(obs.tree)}
+        ${obs.error?'· '+esc(obs.error):''}</p>`;
+  }catch(e){box.textContent='failed: '+e.message;}
+}
+async function loadChat(){
+  try{const d=await api('/api/chat');
+    document.getElementById('chatBox').innerHTML=d.messages.map(m=>
+      `<div class="chatmsg ${esc(m.role)}"><b>${esc(m.role)}</b><br>${esc(m.content)}</div>`).join('')
+      ||'<p class="muted">No messages yet.</p>';}catch(e){}
+}
+async function sendChat(){
+  const text=document.getElementById('chatText').value.trim(); if(!text)return;
+  chatMsg.textContent='…';
+  try{await post('/api/chat',{message:text});
+    document.getElementById('chatText').value='';chatMsg.textContent='';loadChat();}
+  catch(e){chatMsg.textContent='failed: '+e.message;}
+}
+async function clearChat(){await post('/api/chat/clear');loadChat();}
+async function loadMemory(){
+  const d=await api('/api/memory');
+  const q=(document.getElementById('mSearch')?.value||'').toLowerCase();
+  if(q)d.memory=d.memory.filter(m=>(m.scope+' '+m.key+' '+m.value).toLowerCase().includes(q));
+  if(d.stats)memoryStats.textContent=d.stats.memory+' memories · '+d.stats.tasks+' tasks · scopes: '+(d.stats.scopes.join(', ')||'—');
+  document.getElementById('memoryList').innerHTML=d.memory.length?
+    '<table><tr><th>Scope</th><th>Key</th><th>Value</th><th></th></tr>'+
+    d.memory.map(m=>`<tr><td>${esc(m.scope)}</td><td>${esc(m.key)}</td><td>${esc(m.value)}</td>
+      <td><button data-action="memory-edit" data-scope="${esc(m.scope)}" data-key="${esc(m.key)}" data-value="${esc(m.value)}">Edit</button>
+      <button class="danger" data-action="memory-delete" data-scope="${esc(m.scope)}" data-key="${esc(m.key)}">Delete</button></td></tr>`).join('')
+    +'</table>':'<p class="muted">Nothing remembered yet.</p>';}
+async function addMemory(){await post('/api/memory',{scope:mScope.value,key:mKey.value,value:mValue.value});
+  mKey.value=mValue.value='';loadMemory();}
+async function deleteMemory(scope,key){await post('/api/memory/delete',{scope,key});loadMemory();}
+async function clearMemory(){if(confirm('Delete all stored memory?')){await post('/api/memory/clear',{});loadMemory();}}
+async function exportMemory(){const d=await api('/api/memory/export');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));
+  a.download='shm-operator-memory.json';a.click();URL.revokeObjectURL(a.href);}
+async function importMemory(input){const f=input.files[0];if(!f)return;
+  await post('/api/memory/import',JSON.parse(await f.text()));input.value='';loadMemory();}
+
+async function loadSettings(){
+  const s=await api('/api/settings');
+  sDestructive.checked=s.require_approval_destructive;sInstall.checked=s.require_approval_install;
+  sPrivileged.checked=s.require_approval_privileged;sVision.checked=s.vision_enabled;
+  sDirs.value=s.allowed_dirs.join('\n');sBlocked.value=s.blocked_apps.join('\n');
+  sIter.value=s.max_iterations;sTimeout.value=s.task_timeout_seconds;
+  sRetries.value=s.max_retries??2;sApprovalTimeout.value=s.approval_timeout_seconds??3600;
+  sLanguage.value=s.language||'en';
+  if(!localStorage.getItem('shm-operator-lang')&&s.language){lang=s.language;applyLang();}
+  const a=await api('/api/audit');
+  document.getElementById('auditBox').innerHTML='<pre>'+
+    esc(a.audit.slice(0,60).map(x=>`${new Date(x.ts*1000).toLocaleString()} ${x.event} ${x.detail}`).join('\n'))+'</pre>';}
+async function saveSettings(){
+  await post('/api/settings',{require_approval_destructive:sDestructive.checked,
+    require_approval_install:sInstall.checked,require_approval_privileged:sPrivileged.checked,
+    vision_enabled:sVision.checked,
+    allowed_dirs:sDirs.value.split('\n').map(x=>x.trim()).filter(Boolean),
+    blocked_apps:sBlocked.value.split('\n').map(x=>x.trim()).filter(Boolean),
+    max_iterations:+sIter.value,task_timeout_seconds:+sTimeout.value,
+    max_retries:+sRetries.value,approval_timeout_seconds:+sApprovalTimeout.value,
+    language:sLanguage.value});
+  lang=sLanguage.value;localStorage.setItem('shm-operator-lang',lang);applyLang();
+  settingsMsg.textContent='saved';}
+
+applyLang();loadProviders();loadMemory();loadSettings();loadChat();refresh();
+setInterval(refresh,2500);
+</script>
+</body>
+</html>

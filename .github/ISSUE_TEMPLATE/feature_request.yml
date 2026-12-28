@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest a capability, provider or improvement for Sh.M Operator.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sh.M Operator is Windows-first and provider-independent. Requests
+        that keep the approval/sandbox security model intact are much
+        more likely to land.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: The task you want Operator to do that it cannot do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: How it should work, including what approval (if any) it should ask for.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Desktop control (UI Automation / Win32 / vision)
+        - Browser automation
+        - Providers / aggregators / models
+        - Files, shell, coding projects
+        - Interface (Dashboard, Chat, Model Manager, ...)
+        - Memory, history, scheduling
+        - Installer / Linux / macOS builds
+        - Documentation
+        - Other
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you tried
+      description: Workarounds, other tools, or provider features you already use.

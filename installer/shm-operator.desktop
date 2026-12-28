@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Sh.M Operator
+GenericName=AI Computer Agent
+GenericName[fa]=ایجنت هوش مصنوعی کنترل کامپیوتر
+Comment=Universal AI computer agent by Shayan Monavari (Sh.M). Windows-first: on Linux the interface, providers, files and shell work; Windows desktop control stays unavailable.
+Comment[fa]=ایجنت هوش مصنوعی کنترل کامپیوتر، ساخته شایان منوری (Sh.M)
+Exec=shm-operator
+Icon=shm-operator
+Terminal=true
+Categories=Utility;System;
+Keywords=agent;automation;desktop;ai;operator;ایجنت;خودکارسازی;
+StartupWMClass=ShM.Operator

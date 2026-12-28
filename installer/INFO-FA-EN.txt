@@ -1,0 +1,53 @@
+﻿Welcome to Sh.M Operator / به Sh.M Operator خوش آمدید
+====================================================
+
+Sh.M Operator is a universal AI computer agent for Windows by
+Shayan Monavari (Sh.M). Tell it what to do in natural language: it plans
+the steps, operates the desktop (apps, windows, mouse, keyboard, files,
+PowerShell, browser, VS Code), verifies the result, recovers from
+failures, and reports honestly. It is not tied to any single AI provider:
+OpenRouter, FreeLLMAPI, OpenAI, Anthropic Claude, Google AI Studio,
+Groq, Together AI, Fireworks AI, DeepSeek, Qwen, Ollama and any
+OpenAI-compatible endpoint are supported, with unlimited custom providers.
+
+Sh.M Operator ایجنت هوش مصنوعی کنترل کامپیوتر ویندوز، ساخته
+شایان منوری (Sh.M) است. با زبان طبیعی دستور می‌دهید؛ خودش برنامه‌ریزی
+می‌کند، روی دسکتاپ کار انجام می‌دهد (برنامه‌ها، پنجره‌ها، موس، کیبورد،
+فایل‌ها، PowerShell، مرورگر، VS Code)، نتیجه را بررسی می‌کند، از خطاها
+برمی‌گردد و صادقانه گزارش می‌دهد. به هیچ ارائه‌دهنده خاصی وابسته نیست:
+OpenRouter، FreeLLMAPI، OpenAI، Anthropic Claude، Google AI Studio،
+Groq، Together AI، Fireworks AI، DeepSeek، Qwen، Ollama و هر سرویس
+OpenAI-compatible پشتیبانی می‌شود و تعداد Provider نامحدود است.
+
+Websites / وب‌سایت‌ها
+---------------------
+- Shayan Monavari / سایت شخصی:    https://shayanmonavari.ir
+- Sh.M products / محصولات Sh.M:   https://shm.shayanmonavari.ir
+- Source & releases / سورس:       https://github.com/shayanmonavari1388/shm-operator
+
+What this installer does / این نصب‌کننده چه می‌کند
+-------------------------------------------------
+- Installs Sh.M Operator for your user account (no administrator rights
+  needed to install).
+- Creates Start-menu shortcuts, a desktop shortcut (you can turn it off),
+  and an optional "start with Windows" entry (off by default).
+- Your settings, memory and task history are stored locally on your
+  device and are kept when you uninstall. API keys go to Windows
+  Credential Manager, never into plain-text files.
+- After installation, launch Sh.M Operator and open Model Manager to pick
+  a provider and enter your API key, or start Ollama for a fully local
+  model. Destructive actions always ask for your approval first.
+
+- Sh.M Operator را برای حساب کاربری شما نصب می‌کند (برای نصب نیازی به
+  دسترسی مدیر نیست).
+- میان‌بر منوی استارت و میان‌بر دسکتاپ می‌سازد (قابل خاموش‌کردن) و
+  گزینه «اجرا همراه ویندوز» را به‌صورت اختیاری اضافه می‌کند (پیش‌فرض خاموش).
+- تنظیمات، حافظه و تاریخچه کارها به‌صورت محلی روی دستگاه شما ذخیره
+  می‌شود و هنگام حذف برنامه پاک نمی‌شود. کلیدهای API در Windows
+  Credential Manager ذخیره می‌شوند، نه در فایل متنی ساده.
+- بعد از نصب، Sh.M Operator را اجرا کنید و در Model Manager یک
+  Provider انتخاب و کلید API را وارد کنید، یا Ollama را برای مدل کاملاً
+  محلی روشن کنید. کارهای مخرب همیشه اول از شما تأیید می‌گیرند.
+
+At the end of setup you can launch the app and open the Sh.M website.
+در پایان نصب می‌توانید برنامه را اجرا و وب‌سایت Sh.M را باز کنید.
