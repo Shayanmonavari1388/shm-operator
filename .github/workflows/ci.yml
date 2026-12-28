@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install package (core is standard-library only)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Run test suite
+        run: python -m unittest discover -s tests -v
+      - name: Stripped release tree smoke test
+        run: python scripts/obfuscate_release.py --check
+      - name: Version sync check (pyproject / __init__ / installer)
+        shell: python
+        run: |
+          import pathlib, re, sys
+          pyproject = re.search(r'^version = "([^"]+)"',
+              pathlib.Path("pyproject.toml").read_text(encoding="utf-8"),
+              re.M).group(1)
+          init = re.search(r'__version__ = "([^"]+)"',
+              pathlib.Path("shm_operator/__init__.py").read_text(encoding="utf-8")).group(1)
+          iss = re.search(r'#define MyAppVersion "([^"]+)"',
+              pathlib.Path("installer/operator.iss").read_text(encoding="utf-8")).group(1)
+          print(f"pyproject={pyproject} __init__={init} operator.iss={iss}")
+          sys.exit(0 if pyproject == init == iss else 1)

@@ -1,0 +1,141 @@
+name: Release
+
+# Versioned releases: push a tag like v0.1.0 and this workflow builds
+#   - ShM-Operator-Setup.exe          (Windows, Inno Setup)
+#   - ShM-Operator-x86_64.AppImage    (Linux universal)
+#   - ShM-Operator-linux-x86_64.tar.gz
+#   - shm-operator-<version>-source.zip
+# and publishes them as a GitHub Release with notes from CHANGELOG.md.
+# The macOS zip is intentionally not built here: it is untested/unsigned
+# until verified on a real Mac (installer/build-macos.sh).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (for example v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows Setup
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup 6
+        run: choco install innosetup --no-progress -y
+      - name: Build exe + Setup (stripped release tree, smoke-tested)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File installer\build-windows.ps1
+      - name: Verify Setup exists
+        shell: powershell
+        run: |
+          if (-not (Test-Path "dist\installer\ShM-Operator-Setup.exe")) {
+            throw "ShM-Operator-Setup.exe was not produced"
+          }
+          Get-Item "dist\installer\ShM-Operator-Setup.exe" | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/installer/ShM-Operator-Setup.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux AppImage + tar.gz
+    # Oldest supported base (glibc 2.35) so the binary runs on newer distros.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build AppImage + tar.gz (stripped release tree, smoke-tested)
+        run: bash installer/build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/ShM-Operator-x86_64.AppImage
+            dist/ShM-Operator-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [windows, linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Source zip + release notes from CHANGELOG
+        id: prep
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          git archive --format=zip \
+            --prefix="shm-operator-$VERSION/" \
+            -o "artifacts/shm-operator-$VERSION-source.zip" "$TAG"
+          # Notes: the CHANGELOG section for this version, else Unreleased.
+          python3 - "$VERSION" <<'PY'
+          import pathlib, re, sys
+          version = sys.argv[1]
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"^## \[{re.escape(version)}\].*?$(.*?)(?=^## \[|\Z)",
+                        text, re.M | re.S)
+          if not m:
+              m = re.search(r"^## \[Unreleased\].*?$(.*?)(?=^## \[|\Z)",
+                            text, re.M | re.S)
+          body = m.group(1).strip() if m else "Sh.M Operator release."
+          notes = f"""## Sh.M Operator {version}
+
+          By **Shayan Monavari (Sh.M)** — https://shm.shayanmonavari.ir ·
+          https://shayanmonavari.ir
+
+          ### Download
+
+          - **Windows:** `ShM-Operator-Setup.exe` — per-user installer,
+            FA/EN license, desktop + Start-menu shortcuts, uninstaller.
+          - **Linux x86_64:** `ShM-Operator-x86_64.AppImage` (one file) or
+            `ShM-Operator-linux-x86_64.tar.gz` (binary + desktop entry +
+            per-user install script).
+          - **Source:** `shm-operator-{version}-source.zip`
+
+          Windows is the main platform; on Linux the interface, providers,
+          files and shell work, Windows desktop control does not. The
+          macOS build is untested/unsigned and is not attached here.
+
+          ### Changes
+
+          {body}
+          """
+          pathlib.Path("release-notes.md").write_text(notes, encoding="utf-8")
+          PY
+          ls -lh artifacts/
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prep.outputs.tag }}
+          name: Sh.M Operator ${{ steps.prep.outputs.tag }}
+          body_path: release-notes.md
+          files: artifacts/*
+          fail_on_unmatched_files: true
