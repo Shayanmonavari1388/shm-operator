@@ -19,6 +19,7 @@ import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
@@ -122,7 +123,10 @@ def _http_json(url: str, payload: dict, headers: dict, timeout: float = 120) -> 
         headers={"Content-Type": "application/json", **headers})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read(16_000_001)
+            if len(raw) > 16_000_000:
+                raise ProviderError("provider response too large", status=0)
+            return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         _raise_http(exc)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -135,7 +139,10 @@ def _http_get(url: str, headers: dict, timeout: float = 30) -> dict:
     req = urllib.request.Request(url, method="GET", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read(16_000_001)
+            if len(raw) > 16_000_000:
+                raise ProviderError("provider response too large", status=0)
+            return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         _raise_http(exc)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -253,8 +260,10 @@ class ProviderAdapter:
         kind = self.cfg.kind
         if kind in ("openai", "openai-compatible"):
             return self._openai(messages, tools, model)
-        if kind == "anthropic":
+        if kind in ("anthropic", "anthropic-compatible"):
             return self._anthropic(messages, tools, model)
+        if kind == "responses":
+            return self._responses(messages, tools, model)
         if kind == "gemini":
             return self._gemini(messages, tools, model)
         if kind == "ollama":
@@ -280,7 +289,15 @@ class ProviderAdapter:
                     delta = choices[0].get("delta") or {}
                     if delta.get("content"):
                         yield delta["content"]
-        elif kind == "anthropic":
+        elif kind == "responses":
+            payload, url, headers = self._responses_payload(
+                messages, tools, model)
+            payload["stream"] = True
+            for data in self._sse(url, payload, headers):
+                if data.get("type") == "response.output_text.delta" and \
+                        data.get("delta"):
+                    yield data["delta"]
+        elif kind in ("anthropic", "anthropic-compatible"):
             payload, url, headers = self._anthropic_payload(messages, tools, model)
             payload["stream"] = True
             for data in self._sse(url, payload, headers):
@@ -290,8 +307,10 @@ class ProviderAdapter:
                         yield text
         elif kind == "gemini":
             payload, _url, headers = self._gemini_payload(messages, tools, model)
-            url = (f"{self.cfg.base_url.rstrip('/')}/models/{model}"
-                   f":streamGenerateContent?alt=sse&key={self.require_key()}")
+            url = (f"{self.cfg.base_url.rstrip('/')}/models/"
+                   f"{urllib.parse.quote(model, safe='')}"
+                   ":streamGenerateContent?alt=sse")
+            headers = {**headers, "x-goog-api-key": self.require_key()}
             for data in self._sse(url, payload, headers):
                 for cand in data.get("candidates") or []:
                     for part in (cand.get("content") or {}).get("parts") or []:
@@ -350,16 +369,19 @@ class ProviderAdapter:
                                   for f in families),
                     "tools": self.cfg.supports_tools}})
             return out
-        if kind == "anthropic":
+        if kind in ("anthropic", "anthropic-compatible"):
             data = self.get_transport(f"{base}/models",
                                       {"x-api-key": self.require_key(),
                                        "anthropic-version": "2023-06-01"})
             return [{"id": m["id"], "capabilities": {
-                        "text": True, "vision": True, "tools": True,
+                        "text": True,
+                        "vision": self.cfg.supports_vision,
+                        "tools": self.cfg.supports_tools,
                         "streaming": True}}
                     for m in data.get("data", []) if m.get("id")]
         if kind == "gemini":
-            data = self.get_transport(f"{base}/models?key={self.require_key()}", {})
+            data = self.get_transport(
+                f"{base}/models", {"x-goog-api-key": self.require_key()})
             out = []
             for m in data.get("models", []):
                 if not m.get("name"):
@@ -367,7 +389,10 @@ class ProviderAdapter:
                 methods = m.get("supportedGenerationMethods") or []
                 out.append({"id": m["name"].removeprefix("models/"),
                             "capabilities": {
-                                "text": True, "vision": True, "tools": True,
+                                "text": "generateContent" in methods
+                                or not methods,
+                                "vision": self.cfg.supports_vision,
+                                "tools": self.cfg.supports_tools,
                                 "streaming": "streamGenerateContent" in methods
                                 or not methods},
                             "context_tokens": m.get("inputTokenLimit")})
@@ -456,6 +481,8 @@ class ProviderAdapter:
                 args = json.loads(fn.get("arguments") or "{}")
             except ValueError:
                 args = {}
+            if not isinstance(args, dict):
+                args = {}
             calls.append(ToolCall(tc.get("id", ""), fn.get("name", ""), args))
         return ChatResult(msg.get("content") or "", self.cfg.id, model, calls, data)
 
@@ -511,8 +538,10 @@ class ProviderAdapter:
             if block.get("type") == "text":
                 text += block.get("text", "")
             elif block.get("type") == "tool_use":
+                block_input = block.get("input", {})
                 calls.append(ToolCall(block.get("id", ""), block.get("name", ""),
-                                      block.get("input", {})))
+                                      block_input if isinstance(block_input,
+                                                                dict) else {}))
         return ChatResult(text, self.cfg.id, model, calls, data)
 
     # --- Gemini ---
@@ -543,9 +572,10 @@ class ProviderAdapter:
                 {"name": t["name"], "description": t.get("description", ""),
                  "parameters": t.get("parameters", {"type": "object"})}
                 for t in tools]}]
-        url = (f"{self.cfg.base_url.rstrip('/')}/models/{model}:generateContent"
-               f"?key={self.require_key()}")
-        return payload, url, {}
+        url = (f"{self.cfg.base_url.rstrip('/')}/models/"
+               f"{urllib.parse.quote(model, safe='')}:generateContent")
+        # Key travels in a header, never in the URL (URLs end up in logs).
+        return payload, url, {"x-goog-api-key": self.require_key()}
 
     def _gemini(self, messages, tools, model) -> ChatResult:
         payload, url, headers = self._gemini_payload(messages, tools, model)
@@ -561,7 +591,10 @@ class ProviderAdapter:
                 text += part["text"]
             if "functionCall" in part:
                 fc = part["functionCall"]
-                calls.append(ToolCall("", fc.get("name", ""), fc.get("args", {})))
+                fc_args = fc.get("args", {})
+                calls.append(ToolCall("", fc.get("name", ""),
+                                      fc_args if isinstance(fc_args, dict)
+                                      else {}))
         return ChatResult(text, self.cfg.id, model, calls, data)
 
     # --- Ollama ---
@@ -595,6 +628,66 @@ class ProviderAdapter:
                     args = {}
             calls.append(ToolCall("", tc.get("function", {}).get("name", ""), args))
         return ChatResult(msg.get("content") or "", self.cfg.id, model, calls, data)
+
+
+    # --- OpenAI Responses API (Codex, Muse, OpenAI) ---
+    def _responses_payload(self, messages, tools, model):
+        items = []
+        for m in messages:
+            role = m.get("role")
+            if role == "tool":
+                items.append({"type": "function_call_output",
+                              "call_id": m.get("tool_call_id", ""),
+                              "output": _text_of(m.get("content"))})
+                continue
+            images = _images_of(m.get("content"))
+            if images:
+                parts = [{"type": "input_text",
+                          "text": _text_of(m.get("content"))}]
+                for img in images:
+                    url = img.get("url") or (
+                        f"data:{img['media_type']};base64,{img['data']}")
+                    parts.append({"type": "input_image", "image_url": url})
+                items.append({"role": role, "content": parts})
+            else:
+                items.append({"role": role,
+                              "content": _text_of(m.get("content"))
+                              if not isinstance(m.get("content"), str)
+                              else m["content"]})
+        payload: dict = {"model": model, "input": items}
+        if tools:
+            payload["tools"] = [{"type": "function", "name": t["name"],
+                                 "description": t.get("description", ""),
+                                 "parameters": t.get("parameters",
+                                                     {"type": "object"})}
+                                for t in tools]
+        url = f"{self.cfg.base_url.rstrip('/')}/responses"
+        return payload, url, self._bearer_headers()
+
+    def _responses(self, messages, tools, model) -> ChatResult:
+        payload, url, headers = self._responses_payload(messages, tools, model)
+        data = self.transport(url, payload, headers)
+        text = data.get("output_text") or ""
+        calls = []
+        for item in data.get("output", []) or []:
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") == "message":
+                for part in item.get("content", []) or []:
+                    if isinstance(part, dict) and part.get("text"):
+                        text += part["text"]
+            elif item.get("type") == "function_call":
+                try:
+                    args = json.loads(item.get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                calls.append(ToolCall(item.get("call_id", ""),
+                                      item.get("name", ""),
+                                      args if isinstance(args, dict) else {}))
+        if not text and not calls:
+            raise ProviderError(f"unexpected response: {str(data)[:300]}",
+                                provider=self.cfg.id)
+        return ChatResult(text, self.cfg.id, model, calls, data)
 
 
 class ProviderRouter:

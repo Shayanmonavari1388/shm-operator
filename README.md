@@ -92,10 +92,32 @@ Built-in catalog, all editable, plus unlimited custom providers:
 
 | Type | Built in |
 |---|---|
-| Aggregators | **OpenRouter**, **FreeLLMAPI** (local, `http://localhost:3001/v1`, model `auto`) |
-| Direct | OpenAI, Anthropic Claude, Google AI Studio (Gemini), Groq, Together AI, Fireworks AI, DeepSeek, Qwen |
-| Local | Ollama |
-| Custom | Any OpenAI-compatible endpoint: LM Studio, vLLM, llama.cpp server, LiteLLM, your own gateway |
+| Agents | **Claude** (Anthropic), **Codex** (OpenAI Responses API), **Muse** (Meta Model API), **Hermes** (Nous Portal), **OpenClaw** (local gateway `127.0.0.1:18789/v1`) |
+| Aggregators | **OpenRouter**, **FreeLLMAPI** (local, `http://localhost:3001/v1`, model `auto`), Hugging Face Router, GitHub Models, DeepInfra, SiliconFlow, Nebius |
+| Direct | OpenAI, Anthropic, Google AI Studio (Gemini), Groq, Together AI, Fireworks AI, DeepSeek, Qwen, xAI Grok, Mistral, Cohere, Perplexity, Cerebras, SambaNova, NVIDIA NIM, Moonshot Kimi, Z.AI GLM, MiniMax, AI21 |
+| Local | Ollama, LM Studio, llama.cpp server, vLLM, LiteLLM |
+| Custom | Any OpenAI-compatible **or Anthropic-compatible** endpoint, unlimited |
+
+Wire formats: OpenAI Chat Completions, OpenAI Responses, Anthropic
+Messages, Gemini generateContent and Ollama native — streaming, vision,
+tool calling, live model lists, per-role models (planning / execution /
+coding / vision / verification) and fallback with context preserved.
+
+**Global ecosystem, both directions:**
+
+- **Delegate to agent CLIs** (`delegate_agent`, approval-gated):
+  Claude Code (`claude -p`), Muse (`codex exec`) and **Muse Code**
+  (`muse exec`) run headless in an allowed folder — install the CLI,
+  sign in there once, then ask Operator to delegate; on Windows this is
+  how Muse does real work through Operator, with results verified after.
+- **MCP client:** configure any stdio MCP server in settings
+  (`mcp_servers`) and Operator lists/calls its tools
+  (`mcp_list_tools`, approval-gated `mcp_call`) — the same protocol
+  Claude Code, Codex, Muse, Hermes and OpenClaw speak.
+- **Connect to Operator:** OpenAI-compatible `GET /v1/models` and
+  `POST /v1/chat/completions` (Bearer token from the local UI session;
+  model `shm-operator-task` submits a real computer task) plus an
+  A2A-style agent card at `/.well-known/agent-card.json`.
 
 - Per-task provider **and** model selection.
 - Automatic fallback across your ordered provider list on failure or rate
@@ -289,13 +311,19 @@ UI Automation (در ویندوز)، اسکرین‌شات، آمار منابع 
 
 کاتالوگ داخلی، همه قابل ویرایش، به‌علاوه Provider دلخواه نامحدود:
 
-- **Aggregatorها:** OpenRouter و FreeLLMAPI (محلی،
-  `http://localhost:3001/v1`، مدل `auto`)
-- **مستقیم:** OpenAI، Anthropic Claude، Google AI Studio (Gemini)، Groq،
-  Together AI، Fireworks AI، DeepSeek، Qwen
-- **محلی:** Ollama
-- **دلخواه:** هر سرویس OpenAI-compatible مثل LM Studio، vLLM، سرور
-  llama.cpp، LiteLLM یا گیت‌وی خودت
+- **ایجنت‌ها:** Claude، Codex، Muse (Meta)، Hermes (Nous Portal) و
+  OpenClaw (گیت‌وی محلی)
+- **Aggregatorها:** OpenRouter، FreeLLMAPI، Hugging Face، GitHub Models
+  و بقیه
+- **مستقیم:** OpenAI، Anthropic، Gemini، Groq، Together، Fireworks،
+  DeepSeek، Qwen، xAI Grok، Mistral، Cohere، Perplexity، Cerebras،
+  SambaNova، NVIDIA NIM، Kimi، GLM، MiniMax
+- **محلی:** Ollama، LM Studio، llama.cpp، vLLM، LiteLLM
+- **دلخواه:** هر سرویس OpenAI-compatible یا Anthropic-compatible، نامحدود
+- **اکوسیستم جهانی:** واگذاری کار به CLIهای Claude Code و Codex و
+  **Muse Code** با تأیید تو (Muse در ویندوز از راه Operator کار واقعی
+  انجام می‌دهد)، کلاینت MCP برای هر سرور MCP، و API سازگار با OpenAI
+  روی `/v1` به‌همراه Agent Card تا بقیه ایجنت‌ها به Operator وصل شوند
 
 انتخاب Provider و مدل برای هر کار جداگانه است؛ اگر یکی خطا بدهد یا به
 سقف نرخ بخورد، خودکار سراغ بعدی در فهرست تو می‌رود و زمینه کار حفظ

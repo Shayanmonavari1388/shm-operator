@@ -94,9 +94,13 @@ class LocalPlanner:
         low = text.lower()
         steps: list[dict] = []
 
-        # Open Notepad and write X
-        m = re.search(r"notepad.*?(?:write|type|بنویس)\s+['\"«](.+?)['\"»]", low) \
-            or re.search(r"(?:open\s+)?notepad\s+and\s+write\s+(.+)", low)
+        # Open Notepad and write X. Matching is case-insensitive but the
+        # captured sentence keeps the user's exact casing/Unicode — the
+        # normalized `low` copy is for matching only, never for values.
+        m = re.search(r"notepad.*?(?:write|type|بنویس)\s+['\"«](.+?)['\"»]",
+                      text, re.IGNORECASE) \
+            or re.search(r"(?:open\s+)?notepad\s+and\s+write\s+(.+)",
+                         text, re.IGNORECASE)
         if "notepad" in low and m:
             steps = [
                 {"tool": "open_app", "args": {"app": "notepad"}, "why": "open Notepad"},
@@ -115,7 +119,8 @@ class LocalPlanner:
             return self._done(steps)
 
         # Open browser / website
-        m = re.search(r"(https?://\S+|www\.\S+|[\w-]+\.(?:com|ir|org|net|io|dev)\b)", low)
+        m = re.search(r"(https?://\S+|www\.\S+|[\w-]+\.(?:com|ir|org|net|io|dev)\b)",
+                      text, re.IGNORECASE)
         if m and any(w in low for w in ("open", "browse", "go to", "باز", "برو")):
             steps = [{"tool": "open_url", "args": {"url": m.group(1)},
                       "why": "open the requested website"}]
@@ -189,7 +194,8 @@ class LocalPlanner:
                  "why": "verify the file content"}])
 
         # Open an app
-        m = re.search(r"^(?:open|launch|start|باز کن)\s+([\w .\-]+)$", low)
+        m = re.search(r"^(?:open|launch|start|باز کن)\s+([\w .\-]+)$",
+                      text, re.IGNORECASE)
         if m:
             steps = [{"tool": "open_app", "args": {"app": m.group(1).strip()},
                       "why": "open the application"}]

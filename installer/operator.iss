@@ -14,7 +14,7 @@
 ; to an all-users install (Program Files) from the setup wizard.
 
 #define MyAppName "Sh.M Operator"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.1.1"
 #define MyAppPublisher "Shayan Monavari (Sh.M)"
 #define MyAppURL "https://shm.shayanmonavari.ir"
 #define MyAppSiteURL "https://shayanmonavari.ir"

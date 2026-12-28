@@ -34,19 +34,44 @@ def _clean_env() -> dict:
 
 
 def _run(cmd: list[str], timeout: float = 60, cwd: str | None = None,
-         env: dict | None = None, input_text: str | None = None) -> dict:
+         env: dict | None = None, input_text: str | None = None,
+         cancel_event=None) -> dict:
+    """Run argv (never a shell string we built). Cancellation kills the
+    process tree root immediately — emergency stop must not leave a
+    command running silently."""
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=timeout, errors="replace", cwd=cwd,
-                              env=env if env is not None else _clean_env(),
-                              input=input_text)
-        return {"ok": proc.returncode == 0, "exit_code": proc.returncode,
-                "stdout": proc.stdout[-8000:], "stderr": proc.stderr[-4000:]}
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "exit_code": None, "stdout": "",
-                "stderr": f"timed out after {timeout}s"}
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            errors="replace", cwd=cwd,
+            env=env if env is not None else _clean_env(),
+            stdin=subprocess.PIPE if input_text is not None else None)
     except OSError as exc:
-        return {"ok": False, "exit_code": None, "stdout": "", "stderr": str(exc)}
+        return {"ok": False, "exit_code": None, "stdout": "",
+                "stderr": str(exc)}
+    deadline = time.time() + timeout
+    sent_input = False
+    while True:
+        try:
+            stdout, stderr = proc.communicate(
+                input=input_text if not sent_input else None, timeout=0.2)
+            break
+        except subprocess.TimeoutExpired:
+            sent_input = True
+            if cancel_event is not None and cancel_event.is_set():
+                proc.kill()
+                stdout, stderr = proc.communicate()
+                return {"ok": False, "exit_code": None, "cancelled": True,
+                        "stdout": (stdout or "")[-8000:],
+                        "stderr": "cancelled by user / emergency stop"}
+            if time.time() > deadline:
+                proc.kill()
+                stdout, stderr = proc.communicate()
+                return {"ok": False, "exit_code": None,
+                        "stdout": (stdout or "")[-8000:],
+                        "stderr": f"timed out after {timeout}s"}
+    return {"ok": proc.returncode == 0, "exit_code": proc.returncode,
+            "stdout": (stdout or "")[-8000:],
+            "stderr": (stderr or "")[-4000:]}
 
 
 class Computer:
@@ -60,9 +85,10 @@ class Computer:
             # `start` resolves registered apps (notepad, code, msedge, ...).
             # Quote every argument so a folder/app name cannot inject a
             # second command into cmd.exe.
-            cmd = ["cmd", "/c", "start", "", app,
-                   *[subprocess.list2cmdline([a]) if re.search(r'[\s&|<>^%]',
-                     a) else a for a in args]]
+            if any(re.search(r'[&|<>^%"\r\n]', a) for a in args):
+                return {"ok": False, "app": app,
+                        "stderr": "invalid application argument"}
+            cmd = ["cmd", "/c", "start", "", app, *args]
             result = _run(cmd, timeout=20)
             result["app"] = app
             return result
@@ -82,7 +108,9 @@ class Computer:
             if not name.lower().endswith(".exe"):
                 name += ".exe"
             return _run(["taskkill", "/IM", name], timeout=20)
-        return _run(["pkill", "-f", name], timeout=20)
+        # Exact process-name match only; -f would regex-match full
+        # command lines and could kill unrelated processes.
+        return _run(["pkill", "-x", name], timeout=20)
 
     def open_url(self, url: str) -> dict:
         """Browser control: Playwright when installed, else the default browser."""
@@ -107,7 +135,8 @@ class Computer:
 
     # --- shell ------------------------------------------------------------
     def run_command(self, command: str, shell: str = "powershell",
-                    timeout: float = 120, cwd: str | None = None) -> dict:
+                    timeout: float = 120, cwd: str | None = None,
+                    cancel_event=None) -> dict:
         timeout = max(1.0, min(1800.0, float(timeout)))
         if IS_WINDOWS and shell == "powershell":
             cmd = ["powershell", "-NoProfile", "-NonInteractive", "-Command", command]
@@ -115,7 +144,8 @@ class Computer:
             cmd = ["cmd", "/c", command]
         else:
             cmd = ["/bin/sh", "-c", command]
-        result = _run(cmd, timeout=timeout, cwd=cwd)
+        result = _run(cmd, timeout=timeout, cwd=cwd,
+                      cancel_event=cancel_event)
         result["command"] = command
         return result
 

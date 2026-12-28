@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 
 from .config import Settings
 from .memory import Store
-from .permissions import PermissionManager
+from .permissions import PermissionManager, approval_fingerprint
 from .planner import LocalPlanner, ModelPlanner
 from .providers import ProviderError, ProviderRouter
-from .secrets import redact
+from .secrets import deep_redact, redact
 from .tools import Tools
 
 
@@ -41,13 +41,16 @@ class Task:
     started: bool = False
 
     def public(self) -> dict:
-        return {"id": self.id, "instruction": self.instruction,
-                "status": self.status, "provider": self.provider,
-                "model": self.model, "created": self.created,
-                "finished": self.finished, "steps": self.steps,
-                "log": self.log[-100:],
-                "pending_approval": self.pending_approval,
-                "report": self.report, "started": self.started}
+        # Everything leaving the engine is redacted, live or persisted:
+        # instructions, step args and approval prompts can contain keys.
+        return deep_redact(
+            {"id": self.id, "instruction": self.instruction,
+             "status": self.status, "provider": self.provider,
+             "model": self.model, "created": self.created,
+             "finished": self.finished, "steps": self.steps,
+             "log": self.log[-100:],
+             "pending_approval": self.pending_approval,
+             "report": self.report, "started": self.started})
 
 
 class Engine:
@@ -64,6 +67,7 @@ class Engine:
         self._controls: dict[str, dict] = {}
         self._worker: threading.Thread | None = None
         self._stop_all = threading.Event()
+        self._state_lock = threading.Lock()
         # Previous process may have died mid-task; never show those as live.
         try:
             self.store.mark_interrupted()
@@ -154,12 +158,62 @@ class Engine:
             pass
         self.store.audit("", "emergency_stop", "all tasks cancelled by user")
 
-    def approve(self, task_id: str, approved: bool) -> bool:
+    def approve(self, task_id: str, approved: bool,
+                fingerprint: str | None = None) -> bool:
+        """Approval is bound to the exact tool+args shown. A stale or
+        mismatched fingerprint (args changed, another prompt) is refused;
+        approvals cannot be reused for a later step."""
         control = self._controls.get(task_id)
-        if not control:
+        task = self.tasks.get(task_id)
+        if not control or task is None or not task.pending_approval:
             return False
-        control["approval"] = approved
+        expected = task.pending_approval.get("fingerprint", "")
+        if fingerprint is not None and fingerprint != expected:
+            self.store.audit(task_id, "approval_rejected",
+                             "fingerprint mismatch")
+            return False
+        with self._state_lock:
+            if control.get("approval") is not None:
+                return False  # already decided; no reuse/override
+            control["approval"] = (bool(approved), expected)
         return True
+
+    def resume_interrupted(self, task_id: str) -> Task | None:
+        """Resume a checkpointed task after a crash/restart, skipping
+        steps already verified done — irreversible work is not repeated
+        blindly. Returns None when there is no usable checkpoint."""
+        saved = self.store.get_task(task_id)
+        if not saved:
+            return None
+        report = saved.get("report") or {}
+        steps = report.get("steps") or []
+        if not steps or saved["status"] in ("completed", "cancelled"):
+            return None
+        task = Task(id=saved["id"], instruction=saved["instruction"],
+                    status="queued", provider=saved.get("provider", ""),
+                    model=saved.get("model", ""),
+                    created=saved.get("created", time.time()),
+                    steps=[dict(s) for s in steps],
+                    log=list(report.get("log") or []))
+        for step in task.steps:
+            if step.get("status") == "running":
+                # Crashed mid-step: outcome unknown. Never auto-repeat a
+                # possibly-irreversible action; mark it failed for review.
+                step["status"] = "failed"
+                step["result"] = {"ok": False, "error": (
+                    "interrupted mid-step; outcome unknown, not repeated")}
+        self.tasks[task.id] = task
+        self._controls[task.id] = {"cancel": threading.Event(),
+                                   "pause": threading.Event(),
+                                   "approval": None}
+        self._stop_all.clear()
+        self._persist(task)
+        self.store.audit(task.id, "resumed_from_checkpoint",
+                         f"{sum(1 for s in task.steps if s['status'] == 'done')}"
+                         f"/{len(task.steps)} steps already done")
+        self._queue.put(task.id)
+        self.start()
+        return task
 
     def active_task(self) -> dict | None:
         for task in self.tasks.values():
@@ -193,9 +247,9 @@ class Engine:
         # complete, with secrets redacted by the store.
         report = dict(task.report)
         if task.steps:
-            report.setdefault("steps", task.steps)
+            report["steps"] = task.steps  # durable checkpoint per step
         if task.log:
-            report.setdefault("log", task.log[-100:])
+            report["log"] = task.log[-100:]
         self.store.save_task({"id": task.id, "instruction": task.instruction,
                               "status": task.status, "provider": task.provider,
                               "model": task.model, "created": task.created,
@@ -215,7 +269,8 @@ class Engine:
                 self._run(task)
             except Exception as exc:  # never let the worker die silently
                 task.status = "failed"
-                task.report = {"error": f"{type(exc).__name__}: {exc}"}
+                task.report = {"error": redact(
+                    f"{type(exc).__name__}: {exc}"), "completed": False}
                 task.finished = time.time()
                 self._persist(task)
 
@@ -253,6 +308,12 @@ class Engine:
             task.finished = time.time()
             self._persist(task)
             return
+        resumed = bool(task.steps) and any(
+            s.get("status") in ("done", "failed") for s in task.steps)
+        if resumed:
+            plan = {"planner": "checkpoint-resume", "steps": task.steps}
+            self._log(task, "resuming from checkpoint; done steps skipped")
+            return self._execute_steps(task, control, plan)
         task.status = "planning"
         self._log(task, "planning…")
         try:
@@ -265,20 +326,32 @@ class Engine:
             self._persist(task)
             return
 
+        return self._execute_steps(task, control, plan)
+
+    def _execute_steps(self, task: Task, control: dict, plan: dict) -> None:
         task.provider = plan.get("provider", task.provider)
         task.model = plan.get("model", task.model)
-        all_steps = plan["steps"]
-        steps = all_steps[: self.settings.max_iterations]
-        truncated = len(all_steps) - len(steps)
-        task.steps = [{"tool": s["tool"], "args": s["args"], "why": s.get("why", ""),
-                       "status": "pending", "result": None} for s in steps]
+        if plan.get("planner") == "checkpoint-resume":
+            steps = task.steps
+            truncated = 0
+        else:
+            all_steps = plan["steps"]
+            steps = all_steps[: self.settings.max_iterations]
+            truncated = len(all_steps) - len(steps)
+            task.steps = [{"tool": s["tool"], "args": s["args"],
+                           "why": s.get("why", ""), "status": "pending",
+                           "result": None,
+                           "fingerprint": approval_fingerprint(s["tool"],
+                                                                s["args"])}
+                          for s in steps]
         self._log(task, f"plan ready ({plan['planner']}): {len(steps)} step(s)")
         if truncated:
             self._log(task, f"plan truncated by max_iterations: "
                             f"{truncated} step(s) will not run")
         task.status = "running"
         deadline = time.time() + self.settings.task_timeout_seconds
-        failures = []
+        failures = [f"{s['tool']}: interrupted/failed before resume"
+                    for s in task.steps if s.get("status") == "failed"]
         if truncated:
             failures.append(f"plan exceeded max_iterations "
                             f"({self.settings.max_iterations}); "
@@ -295,6 +368,8 @@ class Engine:
         self._persist(task)
 
         for index, step in enumerate(task.steps):
+            if step.get("status") in ("done", "failed"):
+                continue  # checkpoint: never repeat finished work
             deadline += self._wait_while_paused(task, control)
             if control["cancel"].is_set() or self._stop_all.is_set():
                 task.status = "cancelled"
@@ -314,6 +389,7 @@ class Engine:
             step["status"] = "done" if result.get("ok") else "failed"
             self._log(task, f"step {index + 1}/{len(task.steps)} "
                             f"{step['tool']}: {'ok' if result.get('ok') else 'FAILED'}")
+            self._persist(task)  # checkpoint after every step
             if not result.get("ok"):
                 recovered = self._recover(task, step, result, control)
                 if recovered:
@@ -323,7 +399,8 @@ class Engine:
                 else:
                     failures.append(f"{step['tool']}: "
                                     f"{result.get('error') or result.get('stderr') or 'failed'}")
-                    # Continue with independent steps; report honestly at the end.
+                    # Continue with independent steps; report honestly.
+            self._persist(task)
 
         verification = "none"
         if task.status not in ("cancelled",) and not failures:
@@ -352,28 +429,46 @@ class Engine:
         self.store.audit(task.id, "finished", task.status)
 
     def _execute_step(self, task: Task, step: dict, control: dict) -> dict:
+        self.tools.cancel_event = control["cancel"]
         result = self.tools.dispatch(step["tool"], step["args"])
         if result.get("needs_approval"):
-            control["approval"] = None  # reset before publishing the prompt
+            fingerprint = approval_fingerprint(step["tool"], step["args"])
+            with self._state_lock:
+                control["approval"] = None
             task.status = "waiting_approval"
-            task.pending_approval = {"tool": step["tool"], "args": step["args"],
-                                     "reason": result.get("error", "")}
-            self._log(task, f"approval needed: {step['tool']} — {result.get('error')}")
+            task.pending_approval = {
+                "tool": step["tool"], "args": deep_redact(step["args"]),
+                "reason": result.get("error", ""),
+                "fingerprint": fingerprint}
+            self._log(task, f"approval needed: {step['tool']} — "
+                            f"{result.get('error')}")
+            self._persist(task)
             waited = 0.0
-            while control["approval"] is None and not control["cancel"].is_set():
-                time.sleep(0.2)
-                waited += 0.2
+            while control["approval"] is None and \
+                    not control["cancel"].is_set() and \
+                    not self._stop_all.is_set():
+                time.sleep(0.1)
+                waited += 0.1
                 if waited > self.settings.approval_timeout_seconds:
                     self._log(task, "approval timed out; action not run")
                     break
-            approved = bool(control["approval"])
+            decision = control["approval"]
+            approved = bool(decision and decision[0]
+                            and decision[1] == fingerprint)
+            with self._state_lock:
+                control["approval"] = None  # single-use
             task.pending_approval = None
             task.status = "running"
             self.store.audit(task.id, "approval",
-                             f"{step['tool']}: {'approved' if approved else 'denied'}")
+                             f"{step['tool']}: "
+                             f"{'approved' if approved else 'denied'}")
             if not approved:
                 return {"ok": False, "error": "user denied approval"}
-            result = self.tools.dispatch(step["tool"], step["args"], approved=True)
+            if control["cancel"].is_set() or self._stop_all.is_set():
+                return {"ok": False, "cancelled": True,
+                        "error": "cancelled before approved action ran"}
+            result = self.tools.dispatch(step["tool"], step["args"],
+                                         approved=True)
         return result
 
     def _recover(self, task: Task, step: dict, result: dict,
@@ -383,7 +478,15 @@ class Engine:
         alternative goes through the same approval gate, and recovery only
         counts when ALL alternative steps succeed — never claim success on
         a partially-run workaround."""
-        if control["cancel"].is_set():
+        if control["cancel"].is_set() or self._stop_all.is_set():
+            return None
+        if step["tool"] in ("delete_file", "overwrite_file", "close_app",
+                            "close_window", "install_software",
+                            "delegate_agent", "run_command", "write_file"):
+            # Possibly-irreversible: a failed/unknown outcome must be
+            # reviewed, not retried or worked around automatically.
+            self._log(task, f"no automatic recovery for {step['tool']} "
+                            "(possibly irreversible)")
             return None
         if step["tool"] in ("open_app", "focus_window", "click_element",
                             "invoke_element", "wait_for_window"):
@@ -506,12 +609,12 @@ def _is_coding(instruction: str) -> bool:
 
 def _trim(result: dict) -> dict:
     out = {}
-    for key, value in result.items():
+    for key, value in (result or {}).items():
         if key == "png_base64":
             out[key] = value[:64] + "…" if isinstance(value, str) else value
         elif isinstance(value, str):
             out[key] = redact(value[:2000] + "…" if len(value) > 2000
                               else value)
         else:
-            out[key] = value
+            out[key] = deep_redact(value)
     return out

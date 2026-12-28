@@ -38,6 +38,7 @@ class ComputerUseRuntime:
         self.hotkey = EmergencyHotkey(self.emergency_stop)
         self.action_log: list[dict] = []
         self._controlling = False
+        self._generation = 0  # bumped by emergency stop
 
     # --- backend selection -------------------------------------------------
     def backends_status(self) -> list[dict]:
@@ -71,7 +72,10 @@ class ComputerUseRuntime:
 
     def emergency_stop(self):
         """Immediate: current/next actions refuse to run; banner hides;
-        the browser session closes so nothing keeps acting."""
+        the browser session closes so nothing keeps acting. The
+        generation bump invalidates any action already in flight: its
+        result is reported as stopped, never as success."""
+        self._generation += 1
         self._stopped.set()
         self._controlling = False
         if self.indicator:
@@ -112,7 +116,7 @@ class ComputerUseRuntime:
             if any(title_contains.lower() in w.title.lower()
                    for w in obs.windows):
                 return obs
-            time.sleep(poll)
+            self._stopped.wait(min(poll, max(0.0, deadline - time.time())))
             obs = self.observe(tree=False)
         obs.error = f"window not found within {timeout}s: {title_contains}"
         return obs
@@ -124,7 +128,7 @@ class ComputerUseRuntime:
         while time.time() < deadline and not self._stopped.is_set():
             if predicate(obs):
                 return obs
-            time.sleep(poll)
+            self._stopped.wait(min(poll, max(0.0, deadline - time.time())))
             obs = self.observe(tree=False)
         return obs
 
@@ -142,12 +146,17 @@ class ComputerUseRuntime:
             blocked = self._guard(action)  # stop may land during observe
             if blocked:
                 return blocked
+            generation = self._generation
             try:
                 detail = fn() or {}
             except Exception as exc:
                 detail = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-            if settle:
-                time.sleep(settle)
+            if generation != self._generation or self._stopped.is_set():
+                detail = {"ok": False, "cancelled": True,
+                          "error": "emergency stop during action; "
+                                   "result not trusted"}
+            if settle and not self._stopped.is_set():
+                self._stopped.wait(settle)
             after = self.observe(tree=observe_tree)
             verified = None
             if verify is not None:
@@ -218,7 +227,20 @@ class ComputerUseRuntime:
         return self._act("verify_window_contains", run, settle=0)
 
     def type_text(self, text: str) -> ActionResult:
-        return self._act("type_text", lambda: self._desktop().type_text(text))
+        def run():
+            # Chunked so emergency stop lands between chunks instead of
+            # after a long paste finishes typing.
+            sent = 0
+            for i in range(0, len(text), 64):
+                if self._stopped.is_set():
+                    return {"ok": False, "cancelled": True, "chars": sent,
+                            "error": "emergency stop during typing"}
+                result = self._desktop().type_text(text[i:i + 64])
+                if not result.get("ok"):
+                    return result
+                sent += len(text[i:i + 64])
+            return {"ok": True, "chars": sent}
+        return self._act("type_text", run)
 
     def press_keys(self, keys: str) -> ActionResult:
         return self._act("press_keys", lambda: self._desktop().press_keys(keys))

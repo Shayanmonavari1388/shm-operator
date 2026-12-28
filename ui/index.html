@@ -217,7 +217,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1p
 </section>
 </main>
 <script>
-const token=new URLSearchParams(location.search).get('token')||'';
+const token='__OPERATOR_TOKEN__';
 const H={'Content-Type':'application/json','X-Operator-Token':token};
 const api=(path,opts={})=>fetch(path,{headers:H,...opts}).then(async r=>{
   const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||r.status); return d;});
@@ -254,8 +254,8 @@ document.addEventListener('click',e=>{
   if(a==='task-pause')taskAction(b.dataset.id,'pause');
   else if(a==='task-resume')taskAction(b.dataset.id,'resume');
   else if(a==='task-cancel')taskAction(b.dataset.id,'cancel');
-  else if(a==='task-approve')taskAction(b.dataset.id,'approve',true);
-  else if(a==='task-deny')taskAction(b.dataset.id,'approve',false);
+  else if(a==='task-approve')taskAction(b.dataset.id,'approve',true,b.dataset.fingerprint);
+  else if(a==='task-deny')taskAction(b.dataset.id,'approve',false,b.dataset.fingerprint);
   else if(a==='provider-use')setActive(b.dataset.id);
   else if(a==='provider-test')testProvider(b.dataset.id);
   else if(a==='provider-models')listModels(b.dataset.id);
@@ -303,8 +303,8 @@ function taskHtml(t){
   const approval=t.pending_approval?`<div class="card" style="border-color:var(--gold)">
     <b>Approval needed:</b> ${esc(t.pending_approval.tool)} — ${esc(t.pending_approval.reason)}
     <pre>${esc(JSON.stringify(t.pending_approval.args,null,2))}</pre>
-    <button class="primary" data-action="task-approve" data-id="${esc(t.id)}">Approve</button>
-    <button class="danger" data-action="task-deny" data-id="${esc(t.id)}">Deny</button></div>`:'';
+    <button class="primary" data-action="task-approve" data-id="${esc(t.id)}" data-fingerprint="${esc(t.pending_approval.fingerprint||'')}">Approve</button>
+    <button class="danger" data-action="task-deny" data-id="${esc(t.id)}" data-fingerprint="${esc(t.pending_approval.fingerprint||'')}">Deny</button></div>`:'';
   const controls=['queued','running','planning','paused','waiting_approval'].includes(t.status)?
     `<div class="row"><button data-action="task-pause" data-id="${esc(t.id)}">Pause</button>
      <button data-action="task-resume" data-id="${esc(t.id)}">Resume</button>
@@ -322,8 +322,8 @@ async function submitTask(id){
     body.model=document.getElementById('taskModel').value.trim()||null;}
   await post('/api/tasks',body);document.getElementById(id).value='';refresh();
 }
-async function taskAction(id,action,approved){
-  await post(`/api/tasks/${id}/${action}`,approved===undefined?{}:{approved});refresh();}
+async function taskAction(id,action,approved,fingerprint){
+  await post(`/api/tasks/${id}/${action}`,approved===undefined?{}:{approved,fingerprint});refresh();}
 async function emergencyStop(){await post('/api/emergency-stop');refresh();}
 
 async function loadProviders(){

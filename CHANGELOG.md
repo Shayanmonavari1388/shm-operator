@@ -27,6 +27,32 @@ follow [Semantic Versioning](https://semver.org/).
   (GitHub Pages), CONTRIBUTING, SECURITY, issue/PR templates, CI
   (Windows + Linux) and tag-driven Release workflow.
 
+## [0.1.1] - 2026-12-28
+
+### Security (full audit remediation — docs/AUDIT-2026-12-28.md)
+- Header-only API auth (no query-string tokens), Origin/Sec-Fetch and
+  strict Host checks, CSP/security headers, body size/type validation.
+- Structured command validation: aliases, obfuscation, encoded
+  commands and nested shells need approval; shell apps gated.
+- Schema-only tool dispatch, delete_file refuses directories, symlink
+  revalidation, comprehensive secret redaction on every output path.
+- Approval bound to exact tool+args fingerprint, single-use; durable
+  per-step checkpoints with safe resume; cancel/emergency-stop kills
+  running commands and interrupts typing/waits.
+- Local planner preserves exact user casing/Unicode (EN + FA).
+
+### Global AI ecosystem & compatibility
+- Presets for Claude, Codex (Responses API), Muse (Meta Model API),
+  Hermes (Nous Portal), OpenClaw gateway, xAI, Mistral, Cohere,
+  Perplexity, Cerebras, SambaNova, NVIDIA NIM, Hugging Face, GitHub
+  Models, Kimi, GLM, MiniMax and more, plus unlimited custom
+  OpenAI/Anthropic-compatible endpoints; Responses API adapter.
+- delegate_agent tool: Claude Code, Muse and Muse Code CLIs
+  (approval-gated) — Muse can do real work on Windows via Operator.
+- MCP client (stdio): mcp_list_tools / mcp_list_resources / mcp_call.
+- Inbound OpenAI-compatible /v1 endpoint and A2A agent card so other
+  agents can connect to Operator.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

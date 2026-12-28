@@ -8,7 +8,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-PROVIDER_KINDS = {"openai", "anthropic", "gemini", "ollama", "openai-compatible"}
+PROVIDER_KINDS = {"openai", "anthropic", "gemini", "ollama",
+                  "openai-compatible", "responses", "anthropic-compatible"}
 PROVIDER_CATEGORIES = {"provider", "aggregator", "local", "custom"}
 MODEL_ROLES = ("planning", "execution", "coding", "vision", "verification")
 # Headers that carry credentials must never land in settings.json; keys live
@@ -86,6 +87,12 @@ class ProviderConfig:
         if parsed.username or parsed.password:
             errors.append("base_url must not embed credentials; store the "
                           "key in Model Manager instead")
+        host = (parsed.hostname or "").lower()
+        loopback = host in ("localhost", "127.0.0.1", "::1") or \
+            host.endswith(".local")
+        if parsed.scheme == "http" and not loopback:
+            errors.append("base_url must use https for non-local providers "
+                          "(http would send the API key in plaintext)")
         if not self.model:
             errors.append("model id is required (pick from the live list or "
                           "type a model ID manually)")
@@ -155,6 +162,126 @@ def default_providers() -> list[ProviderConfig]:
         ProviderConfig("ollama", "Ollama (local)", "ollama", "http://127.0.0.1:11434",
                        "qwen2.5:7b", "", category="local", context_tokens=32768,
                        notes="Fully local; no key, no cloud."),
+        # --- Agent platforms / coding agents ---
+        ProviderConfig("claude", "Claude (Anthropic)", "anthropic",
+                       "https://api.anthropic.com/v1", "claude-sonnet-4-5",
+                       "ANTHROPIC_API_KEY", supports_vision=True,
+                       context_tokens=200000,
+                       notes="Claude models via the Anthropic Messages API. "
+                             "Claude Code CLI can also be delegated to "
+                             "with the delegate_agent tool."),
+        ProviderConfig("codex", "Codex (OpenAI)", "responses",
+                       "https://api.openai.com/v1", "gpt-5.3-codex",
+                       "OPENAI_API_KEY", supports_vision=True,
+                       notes="Codex coding models via the OpenAI API; pick "
+                             "the current model from the live list. Codex "
+                             "CLI can also be delegated to with the "
+                             "delegate_agent tool."),
+        ProviderConfig("muse", "Muse (Meta Model API)", "openai-compatible",
+                       "https://api.meta.ai/v1", "muse-spark-1.3",
+                       "MODEL_API_KEY", supports_vision=True,
+                       context_tokens=1048576,
+                       notes="Meta Muse Spark via the Model API "
+                             "(OpenAI-compatible). Muse Code CLI can also "
+                             "be delegated to with delegate_agent."),
+        ProviderConfig("hermes", "Hermes (Nous Portal)", "openai-compatible",
+                       "https://inference-api.nousresearch.com/v1",
+                       "Hermes-4-70B", "NOUS_API_KEY",
+                       context_tokens=131072,
+                       notes="Nous Research Hermes models via Nous Portal "
+                             "(OpenAI-compatible); also on OpenRouter as "
+                             "nousresearch/hermes-4-405b."),
+        ProviderConfig("openclaw", "OpenClaw (local gateway)",
+                       "openai-compatible", "http://127.0.0.1:18789/v1",
+                       "openclaw", "OPENCLAW_GATEWAY_TOKEN",
+                       category="local",
+                       notes="Self-hosted OpenClaw agent gateway. Enable "
+                             "gateway.http.endpoints.chatCompletions in "
+                             "OpenClaw config; model field routes to an "
+                             "agent (openclaw, openclaw/<agentId>). Keep "
+                             "the gateway on loopback/private network."),
+        # --- More market providers (all OpenAI-compatible) ---
+        ProviderConfig("xai", "xAI Grok", "openai-compatible",
+                       "https://api.x.ai/v1", "grok-4", "XAI_API_KEY",
+                       supports_vision=True),
+        ProviderConfig("mistral", "Mistral AI", "openai-compatible",
+                       "https://api.mistral.ai/v1", "mistral-large-latest",
+                       "MISTRAL_API_KEY", supports_vision=True),
+        ProviderConfig("cohere", "Cohere", "openai-compatible",
+                       "https://api.cohere.com/compatibility/v1",
+                       "command-a-03-2025", "COHERE_API_KEY"),
+        ProviderConfig("perplexity", "Perplexity", "openai-compatible",
+                       "https://api.perplexity.ai", "sonar-pro",
+                       "PERPLEXITY_API_KEY"),
+        ProviderConfig("cerebras", "Cerebras", "openai-compatible",
+                       "https://api.cerebras.ai/v1", "llama-3.3-70b",
+                       "CEREBRAS_API_KEY"),
+        ProviderConfig("sambanova", "SambaNova", "openai-compatible",
+                       "https://api.sambanova.ai/v1",
+                       "Meta-Llama-3.3-70B-Instruct", "SAMBANOVA_API_KEY"),
+        ProviderConfig("nvidia", "NVIDIA NIM", "openai-compatible",
+                       "https://integrate.api.nvidia.com/v1",
+                       "meta/llama-3.3-70b-instruct", "NVIDIA_API_KEY"),
+        ProviderConfig("huggingface", "Hugging Face Router",
+                       "openai-compatible",
+                       "https://router.huggingface.co/v1",
+                       "meta-llama/Llama-3.3-70B-Instruct", "HF_TOKEN",
+                       category="aggregator"),
+        ProviderConfig("github-models", "GitHub Models", "openai-compatible",
+                       "https://models.github.ai/inference",
+                       "openai/gpt-4o-mini", "GITHUB_TOKEN",
+                       category="aggregator", supports_vision=True),
+        ProviderConfig("moonshot", "Moonshot Kimi", "openai-compatible",
+                       "https://api.moonshot.ai/v1", "kimi-k2-0711-preview",
+                       "MOONSHOT_API_KEY"),
+        ProviderConfig("zai", "Z.AI GLM", "openai-compatible",
+                       "https://api.z.ai/api/paas/v4", "glm-4.6",
+                       "ZAI_API_KEY"),
+        ProviderConfig("minimax", "MiniMax", "openai-compatible",
+                       "https://api.minimax.io/v1", "MiniMax-M2",
+                       "MINIMAX_API_KEY"),
+        ProviderConfig("deepinfra", "DeepInfra", "openai-compatible",
+                       "https://api.deepinfra.com/v1/openai",
+                       "meta-llama/Llama-3.3-70B-Instruct",
+                       "DEEPINFRA_API_KEY", category="aggregator"),
+        ProviderConfig("siliconflow", "SiliconFlow", "openai-compatible",
+                       "https://api.siliconflow.com/v1",
+                       "deepseek-ai/DeepSeek-V3", "SILICONFLOW_API_KEY",
+                       category="aggregator"),
+        ProviderConfig("nebius", "Nebius Token Factory", "openai-compatible",
+                       "https://api.tokenfactory.nebius.com/v1",
+                       "meta-llama/Llama-3.3-70B-Instruct",
+                       "NEBIUS_API_KEY", category="aggregator"),
+        ProviderConfig("ai21", "AI21 Labs", "openai-compatible",
+                       "https://api.ai21.com/studio/v1", "jamba-large",
+                       "AI21_API_KEY"),
+        ProviderConfig("ollama-cloud", "Ollama Cloud", "openai-compatible",
+                       "https://ollama.com/v1", "gpt-oss:120b",
+                       "OLLAMA_API_KEY", category="aggregator"),
+        ProviderConfig("lmstudio", "LM Studio (local)", "openai-compatible",
+                       "http://127.0.0.1:1234/v1", "local-model", "",
+                       category="local"),
+        ProviderConfig("llamacpp", "llama.cpp server (local)",
+                       "openai-compatible", "http://127.0.0.1:8080/v1",
+                       "local-model", "", category="local"),
+        ProviderConfig("vllm", "vLLM (local)", "openai-compatible",
+                       "http://127.0.0.1:8000/v1", "local-model", "",
+                       category="local"),
+        ProviderConfig("litellm", "LiteLLM proxy (local)",
+                       "openai-compatible", "http://127.0.0.1:4000/v1",
+                       "gpt-4o-mini", "LITELLM_API_KEY", category="local"),
+        ProviderConfig("muse-responses", "Muse (Meta, Responses API)",
+                       "responses", "https://api.meta.ai/v1",
+                       "muse-spark-1.3", "MODEL_API_KEY",
+                       supports_vision=True, context_tokens=1048576,
+                       notes="Meta Model API via the OpenAI Responses API."),
+        ProviderConfig("anthropic-compatible",
+                       "Custom Anthropic-compatible", "anthropic-compatible",
+                       "https://api.anthropic.com/v1", "claude-sonnet-4-5",
+                       "ANTHROPIC_API_KEY", supports_vision=True,
+                       category="custom",
+                       notes="Any Anthropic Messages-compatible endpoint "
+                             "(gateways, Bedrock/Vertex proxies, LiteLLM)."),
         ProviderConfig("custom", "Custom OpenAI-compatible", "openai-compatible",
                        "http://127.0.0.1:1234/v1", "local-model", "",
                        enabled=False, category="custom",
@@ -190,6 +317,10 @@ class Settings:
     max_retries: int = 2            # same-provider retries on 429/5xx
     retry_base_seconds: float = 1.0
     approval_timeout_seconds: int = 3600
+    # MCP servers (stdio): {name: {command, args, env, cwd}} — connects
+    # Operator to the global MCP ecosystem (Claude Code, Codex, Muse,
+    # Hermes, OpenClaw and any MCP server).
+    mcp_servers: dict = field(default_factory=dict)
 
     def provider(self, provider_id: str) -> ProviderConfig | None:
         return next((p for p in self.providers if p.id == provider_id), None)
@@ -312,6 +443,21 @@ class Settings:
                     roles[role] = {"provider": str(raw["provider"]),
                                    "model": str(raw.get("model") or "")}
         self.role_assignments = roles
+        servers = {}
+        if isinstance(self.mcp_servers, dict):
+            for name, cfg in list(self.mcp_servers.items())[:64]:
+                if isinstance(cfg, dict) and str(cfg.get("command", "")).strip():
+                    servers[str(name)[:64]] = {
+                        "command": str(cfg["command"])[:512],
+                        "args": [str(a)[:1024] for a in cfg.get("args", [])
+                                 if isinstance(a, (str, int, float))][:64]
+                        if isinstance(cfg.get("args", []), list) else [],
+                        "env": {str(k)[:128]: str(v)[:1024] for k, v in
+                                (cfg.get("env") or {}).items()}
+                        if isinstance(cfg.get("env"), dict) else {},
+                        "cwd": str(cfg["cwd"])[:1024] if cfg.get("cwd") else "",
+                    }
+        self.mcp_servers = servers
         return self
 
 

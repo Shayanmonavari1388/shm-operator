@@ -47,7 +47,8 @@ class Store:
                 "INSERT INTO memory(scope,key,value,updated) VALUES(?,?,?,?) "
                 "ON CONFLICT(scope,key) DO UPDATE SET value=excluded.value,"
                 " updated=excluded.updated",
-                (scope, key, redact(value), time.time()))
+                (redact(scope)[:120], redact(key)[:300], redact(value),
+                 time.time()))
             self._db.commit()
 
     def recall(self, scope: str | None = None) -> list[dict]:
@@ -63,11 +64,14 @@ class Store:
         return [dict(r) for r in rows]
 
     def search_memory(self, query: str) -> list[dict]:
-        needle = f"%{query}%"
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%") \
+            .replace("_", "\\_")
+        needle = f"%{escaped}%"
         with self._lock:
             rows = self._db.execute(
                 "SELECT scope,key,value,updated FROM memory "
-                "WHERE key LIKE ? OR value LIKE ? OR scope LIKE ? "
+                "WHERE key LIKE ? ESCAPE '\\' OR value LIKE ? ESCAPE '\\' "
+                "OR scope LIKE ? ESCAPE '\\' "
                 "ORDER BY updated DESC", (needle, needle, needle)).fetchall()
         return [dict(r) for r in rows]
 
@@ -181,6 +185,19 @@ class Store:
                 item["report"] = {}
             out.append(item)
         return out
+
+    def get_task(self, task_id: str) -> dict | None:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        try:
+            item["report"] = json.loads(item["report"] or "{}")
+        except ValueError:
+            item["report"] = {}
+        return item
 
     def mark_interrupted(self) -> int:
         """Tasks left mid-flight by a previous process can never resume
