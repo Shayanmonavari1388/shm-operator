@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sh.M Operator</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/icon.png">
 <style>
 :root{--bg:#14100c;--panel:#1e1913;--panel2:#282017;--line:#3d3222;--text:#f2e8d8;
 --muted:#b8a888;--gold:#d9a441;--gold2:#b57f22;--ok:#7fb069;--bad:#d1603d;--radius:14px}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#2b2113,var(--bg));
 color:var(--text);font:15px/1.55 "Segoe UI",system-ui,sans-serif;min-height:100vh}
 header{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line)}
-.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,var(--gold),var(--gold2));
-display:grid;place-items:center;color:#1c1408;font-weight:800}
+.logo{width:44px;height:44px;border-radius:12px;object-fit:cover}
 h1{font-size:19px;margin:0}h1 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 .spacer{flex:1}.pill{border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:13px}
 .pill b{color:var(--gold)}
@@ -45,15 +47,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1p
 [dir="rtl"] body{font-family:"Segoe UI",Tahoma,system-ui,sans-serif}
 .chatmsg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--panel)}
 .chatmsg.user{border-color:var(--gold2)}
-.logo svg{width:26px;height:26px}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo" aria-label="Sh.M"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-    <rect x="4" y="4" width="40" height="40" rx="10" fill="#1c1408"/>
-    <path d="M14 32V16l10 9 10-9v16" stroke="#d9a441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="34" cy="34" r="3.5" fill="#d9a441"/></svg></div>
+  <img class="logo" src="/icon.png" alt="Sh.M Operator icon">
   <h1>Sh.M Operator<small data-i18n="subtitle">Universal computer agent</small></h1>
   <div class="spacer"></div>
   <span class="pill" id="activePill">provider: <b>…</b></span>

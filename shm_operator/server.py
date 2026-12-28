@@ -26,6 +26,7 @@ from .secrets import SecretStore
 from .tools import Tools
 
 UI_PATH = Path(__file__).resolve().parent.parent / "ui" / "index.html"
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 
 class App:
@@ -144,6 +145,17 @@ def make_handler(app: App):
                 return self._json(403, {"error": "forbidden host"})
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            if parsed.path in ("/icon.png", "/favicon.ico",
+                               "/apple-touch-icon.png"):
+                name = "icon.ico" if parsed.path.endswith(".ico") \
+                    else "icon-256.png"
+                icon = ASSETS_DIR / name
+                if icon.exists():
+                    ctype = "image/x-icon" if name.endswith(".ico") \
+                        else "image/png"
+                    self._send(200, icon.read_bytes(), ctype)
+                    return
+                return self._json(404, {"error": "icon not found"})
             if parsed.path in ("/", "/index.html"):
                 if not self._origin_ok():
                     return self._json(403, {"error": "forbidden origin"})

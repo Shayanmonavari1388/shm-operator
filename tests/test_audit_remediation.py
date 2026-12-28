@@ -401,3 +401,23 @@ class DelegateAgentTests(unittest.TestCase):
                 os.environ["PATH"] = old_path
             self.assertTrue(result["ok"], result)
             self.assertIn("exec fix the bug", result["stdout"])
+
+
+class IconTests(unittest.TestCase):
+    def test_icon_everywhere(self):
+        root = Path(__file__).resolve().parent.parent
+        for rel in ("assets/icon.svg", "assets/icon.png",
+                    "assets/icon-256.png", "assets/icon.ico",
+                    "docs/icon.png"):
+            self.assertTrue((root / rel).exists(), rel)
+        ui = (root / "ui/index.html").read_text(encoding="utf-8")
+        self.assertIn('rel="icon"', ui)
+        self.assertIn('src="/icon.png"', ui)
+        self.assertIn("icon.ico", (root / "installer/operator.spec")
+                      .read_text(encoding="utf-8"))
+        self.assertIn("SetupIconFile",
+                      (root / "installer/operator.iss")
+                      .read_text(encoding="utf-8"))
+        self.assertIn("Icon=shm-operator",
+                      (root / "installer/shm-operator.desktop")
+                      .read_text(encoding="utf-8"))
