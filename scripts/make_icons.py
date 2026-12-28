@@ -2,7 +2,7 @@
 """Generate assets/icon.png and assets/icon.ico from the design in assets/icon.svg.
 
 The SVG is the source of truth for the design (dark warm rounded square,
-gold ring + dot, gold and cream bars). This script redraws the same shapes
+gold orbit ring with nodes and a gold mouse cursor). This script redraws the same shapes
 with Pillow at 4x supersampling so the PNG/ICO match the SVG without needing
 an SVG rasterizer on the build machine. If you change icon.svg, update the
 coordinates/colors here to match, then re-run:
@@ -27,9 +27,9 @@ SS = 4  # supersampling factor
 SIZE = 256
 
 # Colors from assets/icon.svg
-BG = (30, 25, 19, 255)        # #1e1913
-GOLD_HI = (227, 179, 85, 255)  # #e3b355
-GOLD_LO = (168, 116, 28, 255)  # #a8741c
+BG = (26, 20, 14, 255)        # between #241b12 and #14100c
+GOLD_HI = (240, 198, 109, 255)  # #f0c66d
+GOLD_LO = (181, 127, 34, 255)  # #b57f22
 CREAM = (242, 232, 216, 255)   # #f2e8d8
 
 
@@ -59,28 +59,32 @@ def render(size: int = SIZE) -> Image.Image:
     d = ImageDraw.Draw(img)
 
     # Rounded square background + gold border (SVG rect 8,8 240x240 rx=52)
-    d.rounded_rectangle([v(8), v(8), v(248), v(248)], radius=v(52), fill=BG)
+    d.rounded_rectangle([v(8), v(8), v(248), v(248)], radius=v(54), fill=BG)
 
     gold = _gold_gradient(s)
     mask = Image.new("L", (s, s), 0)
     m = ImageDraw.Draw(mask)
     # Border ring: outer rounded rect minus inner rounded rect
-    m.rounded_rectangle([v(8), v(8), v(248), v(248)], radius=v(52), fill=255)
-    m.rounded_rectangle([v(14), v(14), v(242), v(242)], radius=v(46), fill=0)
-    # Ring (circle cx=128 cy=104 r=44, stroke 14)
-    m.ellipse([v(128 - 51), v(104 - 51), v(128 + 51), v(104 + 51)], fill=255)
-    m.ellipse([v(128 - 37), v(104 - 37), v(128 + 37), v(104 + 37)], fill=0)
-    # Centre dot (r=13)
-    m.ellipse([v(128 - 13), v(104 - 13), v(128 + 13), v(104 + 13)], fill=255)
-    # Gold bar (M64 196h128, stroke 14, round caps)
-    m.rounded_rectangle([v(64 - 7), v(196 - 7), v(192 + 7), v(196 + 7)],
-                        radius=v(7), fill=255)
+    m.rounded_rectangle([v(8), v(8), v(248), v(248)], radius=v(54), fill=255)
+    m.rounded_rectangle([v(14), v(14), v(242), v(242)], radius=v(48), fill=0)
+    # Orbit ring (centre 128,128 r=82, stroke 13), open at the top right:
+    # arc from 315deg going the long way round to 345deg in Pillow angles.
+    m.arc([v(128 - 82), v(128 - 82), v(128 + 82), v(128 + 82)],
+          start=345, end=315, fill=255, width=round(v(13)))
+    # Orbit node, lower left (cx=60 cy=196 r=8)
+    m.ellipse([v(60 - 8), v(196 - 8), v(60 + 8), v(196 + 8)], fill=255)
+    # Mouse cursor polygon
+    cursor = [(104, 70), (104, 178), (133, 149), (149, 190),
+              (170, 182), (154, 141), (190, 141)]
+    m.polygon([(v(x), v(y)) for x, y in cursor], fill=255)
     img.paste(gold, (0, 0), mask)
 
-    # Cream bar (M92 220h72, stroke 10, round caps)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([v(92 - 5), v(220 - 5), v(164 + 5), v(220 + 5)],
-                        radius=v(5), fill=CREAM)
+    # Cursor outline (dark stroke, round joins approximated by joint="curve")
+    d.line([(v(x), v(y)) for x, y in cursor + [cursor[0]]],
+           fill=(20, 16, 12, 255), width=round(v(7)), joint="curve")
+    # Cream orbit node, top right (cx=196 cy=72 r=11)
+    d.ellipse([v(196 - 11), v(72 - 11), v(196 + 11), v(72 + 11)], fill=CREAM)
 
     return img.resize((size, size), Image.LANCZOS)
 
@@ -100,6 +104,7 @@ def main() -> int:
     docs = ROOT / "docs"
     docs.mkdir(exist_ok=True)
     shutil.copyfile(assets / "icon-256.png", docs / "icon.png")
+    shutil.copyfile(assets / "icon.svg", docs / "icon.svg")
     print("Wrote assets/icon.png, assets/icon-256.png, assets/icon.ico, docs/icon.png")
     return 0
 

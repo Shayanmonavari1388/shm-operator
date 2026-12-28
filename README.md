@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon-256.png" width="112" alt="Sh.M Operator icon">
+<img src="assets/icon.svg" width="112" alt="Sh.M Operator icon">
 
 # Sh.M Operator
 
