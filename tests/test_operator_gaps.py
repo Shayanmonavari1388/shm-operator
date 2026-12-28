@@ -620,7 +620,7 @@ class PersistentMemoryTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from shm_operator.memory import Store
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = Store(Path(tmp) / "operator.db")
             store.remember("preferences", "language", "Persian replies")
             store.remember("project:livdub", "path", "LiveDub project folder")

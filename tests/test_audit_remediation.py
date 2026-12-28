@@ -387,7 +387,7 @@ class DelegateAgentTests(unittest.TestCase):
             fake.write_text("#!/bin/sh\necho \"muse did: $*\"\n")
             fake.chmod(0o755)
             if os.name == "nt":
-                (bin_dir / "muse.bat").write_text("@echo muse did: %*\r\n")
+                (bin_dir / "muse.bat").write_text("@echo muse did: %1 %~2\r\n")
             settings = Settings(allowed_dirs=[tmp])
             tools = Tools(PermissionManager(settings))
             blocked = tools.dispatch("delegate_agent", {
