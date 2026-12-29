@@ -32,7 +32,7 @@ iconutil -c icns "$ICONSET" -o installer/operator.icns
 
 python3 -m venv build/venv-macos
 build/venv-macos/bin/python -m pip install --upgrade pip --no-cache-dir \
-  pyinstaller Pillow psutil
+  pyinstaller Pillow psutil pywebview  # pywebview: native WKWebView window
 SHM_OPERATOR_SRC="$PWD/dist/release-src" SHM_OPERATOR_ONEFILE=1 \
   build/venv-macos/bin/python -m PyInstaller --noconfirm --clean \
   installer/operator.spec

@@ -9,7 +9,8 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 python -m pip install --upgrade pip
-python -m pip install pyinstaller pywinauto Pillow psutil playwright
+# pywebview: native desktop window (Edge WebView2) - the GUI shell.
+python -m pip install pyinstaller pywinauto Pillow psutil playwright pywebview
 python -m playwright install chromium
 
 # Product icon: assets\icon.ico is committed; regenerate from the design
@@ -29,10 +30,15 @@ python -m PyInstaller --noconfirm --clean installer\operator.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 Write-Host "Executable: dist\ShM-Operator\ShM-Operator.exe"
 
-# Smoke test the built exe (help must run without a display or API key).
-& "dist\ShM-Operator\ShM-Operator.exe" --help | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Built exe failed --help smoke test" }
-Write-Host "Smoke test OK: ShM-Operator.exe --help"
+# Smoke tests (no display or API key needed): the CLI companion prints
+# help; the GUI exe answers --version and exits without opening a window
+# or a console. Start-Process -Wait is required for a GUI-subsystem exe:
+# PowerShell does not wait for it and $LASTEXITCODE would be meaningless.
+& "dist\ShM-Operator\ShM-Operator-CLI.exe" --help | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Built CLI exe failed --help smoke test" }
+$gui = Start-Process "dist\ShM-Operator\ShM-Operator.exe" -ArgumentList "--version" -Wait -PassThru
+if ($gui.ExitCode -ne 0) { throw "Built GUI exe failed --version smoke test" }
+Write-Host "Smoke test OK: ShM-Operator.exe (GUI) + ShM-Operator-CLI.exe --help"
 
 $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 if (-not $iscc) {

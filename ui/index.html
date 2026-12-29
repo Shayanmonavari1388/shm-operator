@@ -276,13 +276,14 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 async function refresh(){
   try{
     const s=await api('/api/status');
-    document.getElementById('activePill').innerHTML=`provider: <b>${esc(s.provider)}</b>`;
+    const ld=s.livedub&&s.livedub.ready?s.livedub.models[0]:null;
+    document.getElementById('activePill').innerHTML=ld?`LiveDub local · <b>${esc(ld.id)}</b> · no download`:(s.provider_configured?`provider: <b>${esc(s.provider)}</b>`:`<b>local</b> · no provider key`);
     document.getElementById('sysPill').textContent=
       `CPU ${s.system.cpu_percent??'—'}% · RAM ${s.system.ram_percent??'—'}%`;
     document.getElementById('agentStatus').textContent=s.active_task?s.active_task.status:'idle';
     document.getElementById('agentDetail').textContent=s.active_task?s.active_task.instruction:'No active task';
-    document.getElementById('dashProvider').textContent=s.provider;
-    document.getElementById('dashModel').textContent=s.model;
+    document.getElementById('dashProvider').textContent=ld?'livedub (local, reused)':(s.provider_configured?s.provider:'local (no provider key)');
+    document.getElementById('dashModel').textContent=ld?ld.id:s.model;
     document.getElementById('dashRes').textContent=`${s.system.cpu_percent??'—'}% / ${s.system.ram_percent??'—'}%`;
     document.getElementById('dashWindow').textContent=s.window.title||'—';
     const q=s.queue||[];

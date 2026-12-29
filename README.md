@@ -27,11 +27,22 @@ a local model, or your own endpoint.
    "start with Windows" entry (off by default). It installs per-user —
    no administrator rights needed — with Start-menu shortcuts and an
    uninstaller.
-2. Launch **Sh.M Operator** from the desktop or Start menu. The interface
-   opens locally at `http://127.0.0.1:8748` with a per-launch token.
-3. Open **Model Manager**, pick a provider or aggregator, paste your API
-   key (stored in Windows Credential Manager, never in a plain-text file)
-   or start Ollama for a fully local model, then press **Test**.
+2. Launch **Sh.M Operator** from the desktop or Start menu. It opens as a
+   real desktop application window — no terminal, no browser tab. (Under
+   the hood the interface is served locally on `127.0.0.1` with a
+   per-launch token that never appears in a URL; closing the window stops
+   it. Terminal commands live in the companion `ShM-Operator-CLI.exe`.)
+3. **No API key? It still works.** Local tasks run with no provider at
+   all, in Persian or English: «ماشین حساب رو باز کن», «نوت‌پد رو باز کن و
+   بنویس سلام», «گوگل رو باز کن», «اسکرین‌شات بگیر», "open calculator",
+   "take a screenshot", file/folder and command tasks, clipboard and
+   memory. For free-form model planning, open **Model Manager**, pick a
+   provider or aggregator, paste your API key (stored in Windows
+   Credential Manager, never in a plain-text file), start Ollama for a
+   fully local model, or just keep **Sh.M LiveDub** installed: Operator
+   reuses the language models LiveDub already downloaded in
+   `~/.shm-livdub/models` from the same path — no copy and no second
+   download — then press **Test**.
 4. Type a task in natural language and watch it work. Destructive actions,
    software installs and privileged commands ask for your approval first;
    the STOP banner and **Ctrl+Alt+Esc** give you instant control back.
@@ -75,16 +86,20 @@ work; Windows desktop control does not.
 ```bash
 git clone https://github.com/shayanmonavari1388/shm-operator.git
 cd shm-operator
-python -m shm_operator                                  # desktop interface
+python -m shm_operator                                  # desktop app window
+python -m shm_operator --browser                        # interface in browser
+python -m shm_operator --server                         # headless local server
 python -m shm_operator task "Open Notepad and write hello"
 python -m shm_operator acceptance                       # Windows acceptance
 python -m unittest discover -s tests -v                 # test suite
 ```
 
 The core needs only the Python standard library. Optional extras
-(`pip install -e ".[desktop]"` or `requirements.txt`) add UI Automation
-(`pywinauto`, Windows), screenshots (`Pillow`), resource stats (`psutil`)
-and browser automation (`playwright`).
+(`pip install -e ".[desktop]"` or `requirements.txt`) add the native
+desktop window (`pywebview`: Edge WebView2 on Windows, WKWebView on
+macOS; Linux falls back to a Chromium/Edge app-mode window), UI
+Automation (`pywinauto`, Windows), screenshots (`Pillow`), resource
+stats (`psutil`) and browser automation (`playwright`).
 
 ## Providers & aggregators — unlimited
 
@@ -95,7 +110,7 @@ Built-in catalog, all editable, plus unlimited custom providers:
 | Agents | **Claude** (Anthropic), **Codex** (OpenAI Responses API), **Muse** (Meta Model API), **Hermes** (Nous Portal), **OpenClaw** (local gateway `127.0.0.1:18789/v1`) |
 | Aggregators | **OpenRouter**, **FreeLLMAPI** (local, `http://localhost:3001/v1`, model `auto`), Hugging Face Router, GitHub Models, DeepInfra, SiliconFlow, Nebius |
 | Direct | OpenAI, Anthropic, Google AI Studio (Gemini), Groq, Together AI, Fireworks AI, DeepSeek, Qwen, xAI Grok, Mistral, Cohere, Perplexity, Cerebras, SambaNova, NVIDIA NIM, Moonshot Kimi, Z.AI GLM, MiniMax, AI21 |
-| Local | Ollama, LM Studio, llama.cpp server, vLLM, LiteLLM |
+| Local | **LiveDub local models** (reuses `~/.shm-livdub/models` in place, no download), Ollama, LM Studio, llama.cpp server, vLLM, LiteLLM |
 | Custom | Any OpenAI-compatible **or Anthropic-compatible** endpoint, unlimited |
 
 Wire formats: OpenAI Chat Completions, OpenAI Responses, Anthropic
@@ -151,6 +166,10 @@ coding / vision / verification) and fallback with context preserved.
 - Works with no API key for common requests through a deterministic local
   planner (honestly labeled); full natural-language planning uses your
   chosen model.
+- Reuses Sh.M LiveDub's installed local models from the same path
+  (`~/.shm-livdub/models`, served in place by LiveDub's own
+  `llama-server`) — chat and free-form planning work offline with no
+  second download.
 
 ## Security
 
@@ -233,12 +252,20 @@ VS Code)، نتیجه را بررسی می‌کند، از خطاها برمی�
 (پیش‌فرض خاموش) را انتخاب کن. نصب برای کاربر خودت است و به دسترسی مدیر
 نیاز ندارد؛ میان‌بر منوی استارت و حذف‌کننده (uninstaller) هم دارد.
 
-۲. **Sh.M Operator** را از دسکتاپ یا منوی استارت اجرا کن. رابط کاربری
-به‌صورت محلی روی `http://127.0.0.1:8748` با توکن مخصوص همان اجرا باز می‌شود.
+۲. **Sh.M Operator** را از دسکتاپ یا منوی استارت اجرا کن؛ مثل یک نرم‌افزار
+واقعی با پنجره گرافیکی خودش باز می‌شود، نه ترمینال و نه تب مرورگر. بستن
+پنجره برنامه را متوقف می‌کند و دستورهای ترمینالی در فایل همراه
+`ShM-Operator-CLI.exe` هستند.
 
-۳. در **Model Manager** یک Provider یا Aggregator انتخاب کن، کلید API را
-وارد کن (در Windows Credential Manager ذخیره می‌شود، نه در فایل متنی) یا
-Ollama را برای مدل کاملاً محلی روشن کن و دکمه **Test** را بزن.
+۳. **بدون کلید API هم کار می‌کند:** کارهای محلی با دستور فارسی یا انگلیسی
+انجام می‌شوند؛ مثل «ماشین حساب رو باز کن»، «نوت‌پد رو باز کن و بنویس سلام»،
+«گوگل رو باز کن»، «اسکرین‌شات بگیر»، ساخت فایل و اجرای دستور. برای
+برنامه‌ریزی آزاد با مدل، در **Model Manager** یک Provider انتخاب کن و کلید
+API را وارد کن (در Windows Credential Manager ذخیره می‌شود، نه در فایل
+متنی) یا Ollama را برای مدل کاملاً محلی روشن کن؛ یا اگر **Sh.M LiveDub**
+نصب است، Operator همان مدل‌های زبانی دانلودشده LiveDub را از همان مسیر
+`~/.shm-livdub/models` استفاده می‌کند — بدون کپی و بدون دانلود دوباره —
+بعد دکمه **Test** را بزن.
 
 ۴. کارت را با زبان طبیعی بنویس و تماشا کن. کارهای مخرب، نصب نرم‌افزار و
 دستورهای حساس اول از تو تأیید می‌گیرند؛ بنر STOP و کلید **Ctrl+Alt+Esc**
@@ -318,7 +345,7 @@ UI Automation (در ویندوز)، اسکرین‌شات، آمار منابع 
 - **مستقیم:** OpenAI، Anthropic، Gemini، Groq، Together، Fireworks،
   DeepSeek، Qwen، xAI Grok، Mistral، Cohere، Perplexity، Cerebras،
   SambaNova، NVIDIA NIM، Kimi، GLM، MiniMax
-- **محلی:** Ollama، LM Studio، llama.cpp، vLLM، LiteLLM
+- **محلی:** مدل‌های محلی LiveDub (استفاده از همان مسیر `~/.shm-livdub/models` بدون دانلود)، Ollama، LM Studio، llama.cpp، vLLM، LiteLLM
 - **دلخواه:** هر سرویس OpenAI-compatible یا Anthropic-compatible، نامحدود
 - **اکوسیستم جهانی:** واگذاری کار به CLIهای Claude Code و Codex و
   **Muse Code** با تأیید تو (Muse در ویندوز از راه Operator کار واقعی

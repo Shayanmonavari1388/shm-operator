@@ -78,6 +78,27 @@ class Computer:
     # --- applications ---------------------------------------------------
     def open_app(self, app: str, args: list[str] | None = None) -> dict:
         args = args or []
+        target = Path(app).expanduser()
+        if target.is_dir():
+            # "Open the Downloads folder": file manager, not an exe.
+            if IS_WINDOWS:
+                result = _run(["explorer", str(target)], timeout=20)
+                # explorer.exe exits 1 even on success.
+                result["ok"] = True
+                result["app"] = str(target)
+                return result
+            opener = "open" if sys.platform == "darwin" else "xdg-open"
+            exe = shutil.which(opener)
+            if not exe:
+                return {"ok": False, "app": app,
+                        "stderr": f"no file manager opener ({opener}) found"}
+            try:
+                subprocess.Popen([exe, str(target)],
+                                 stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+                return {"ok": True, "app": str(target)}
+            except OSError as exc:
+                return {"ok": False, "app": app, "stderr": str(exc)}
         if IS_WINDOWS:
             if re.search(r'[&|<>^%"\r\n]', app):
                 return {"ok": False, "app": app,

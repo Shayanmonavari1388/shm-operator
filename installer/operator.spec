@@ -1,6 +1,8 @@
 # PyInstaller spec for Sh.M Operator.
 # Windows:  powershell -ExecutionPolicy Bypass -File installer\build-windows.ps1
-#           -> dist\ShM-Operator\ShM-Operator.exe (onedir) + Inno Setup Setup
+#           -> dist\ShM-Operator\ShM-Operator.exe (GUI app, no console)
+#              dist\ShM-Operator\ShM-Operator-CLI.exe (terminal commands)
+#              + Inno Setup Setup
 # Linux:    bash installer/build-linux.sh   (AppImage + tar.gz, onefile)
 # macOS:    bash installer/build-macos.sh   (.app zip, unsigned/untested)
 #
@@ -33,11 +35,18 @@ _datas = [
     (os.path.join(SRC, "ui"), "ui"),
     (os.path.join(ROOT, "assets", "icon.png"), "assets"),
     (os.path.join(ROOT, "assets", "icon-256.png"), "assets"),
+    (os.path.join(ROOT, "assets", "icon.ico"), "assets"),
 ]
 
 _hidden = []
 if sys.platform == "win32":
-    _hidden += ["pywinauto", "pywinauto.application", "PIL.ImageGrab"]
+    # pywebview renders the interface in a native window (Edge WebView2);
+    # its platform backend and pythonnet bridge load dynamically.
+    _hidden += ["pywinauto", "pywinauto.application", "PIL.ImageGrab",
+                "webview", "webview.platforms.edgechromium",
+                "clr", "clr_loader"]
+elif sys.platform == "darwin":
+    _hidden += ["webview", "webview.platforms.cocoa"]
 
 a = Analysis(
     # launcher.py imports the package properly; __main__.py alone would
@@ -69,10 +78,16 @@ if ONEFILE:
         bootloader_ignore_signals=False,
         strip=False,
         upx=True,
-        console=True,  # CLI (task/acceptance) + Ctrl+C stop stay available
+        # GUI application: double-click opens the desktop window, never
+        # a terminal. (On Linux this flag is a no-op and the CLI flags
+        # task/--server/--help keep working from a shell.)
+        console=False,
         icon=ICON,
     )
 else:
+    # Windows onedir: the GUI app plus a console companion for the
+    # terminal commands (task / acceptance / --server / --help), sharing
+    # one _internal folder.
     exe = EXE(
         pyz,
         a.scripts,
@@ -83,11 +98,25 @@ else:
         bootloader_ignore_signals=False,
         strip=False,
         upx=True,
-        console=True,  # CLI (task/acceptance) + Ctrl+C stop stay available
+        console=False,  # real desktop app window, no terminal
+        icon=ICON,
+    )
+    cli_exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name="ShM-Operator-CLI",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=True,
+        console=True,  # terminal commands keep their console
         icon=ICON,
     )
     coll = COLLECT(
         exe,
+        cli_exe,
         a.binaries,
         a.datas,
         strip=False,

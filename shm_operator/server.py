@@ -19,6 +19,7 @@ from .config import MODEL_ROLES, ConfigStore, ProviderConfig, Settings
 from .computer import Computer
 from .computer_use import ComputerUseRuntime
 from .engine import Engine
+from .livedub import livedub_status
 from .memory import Store
 from .permissions import PermissionManager
 from .providers import ProviderError, ProviderRouter, make_grounding
@@ -232,6 +233,9 @@ def make_handler(app: App):
                 return self._json(200, {
                     "version": __version__, "active_task": active,
                     "provider": app.settings.active_provider,
+                    "provider_configured":
+                        app.router.has_configured_provider(),
+                    "livedub": livedub_status(),
                     "model": cfg.model if cfg else "",
                     "system": app.computer.system_info(),
                     "queue": app.engine.queue_snapshot(),
@@ -253,7 +257,7 @@ def make_handler(app: App):
                 for cfg in app.settings.providers:
                     item = {**cfg.__dict__, "capabilities": cfg.capabilities(),
                             "has_key": bool(app.secrets.get(cfg.id, cfg.api_key_env))
-                            or cfg.kind == "ollama"}
+                            or cfg.kind in ("ollama", "livedub")}
                     out.append(item)
                 return self._json(200, {
                     "providers": out,
@@ -513,11 +517,14 @@ def make_handler(app: App):
 
 
 def serve(port: int = 8748, open_browser: bool = True,
-          app: App | None = None) -> ThreadingHTTPServer:
+          app: App | None = None, quiet: bool = False) -> ThreadingHTTPServer:
     app = app or App()
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
-    url = f"http://127.0.0.1:{port}/"
-    print(f"Sh.M Operator {__version__} — {url}")
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    if not quiet:
+        # Server/terminal mode only. The desktop app (desktop.py) runs
+        # quiet: no console, no URL or token ever printed.
+        print(f"Sh.M Operator {__version__} — {url}")
     if open_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()
     return server

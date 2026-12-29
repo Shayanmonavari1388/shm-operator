@@ -24,6 +24,8 @@ shm_operator/
                            - gemini (Google AI Studio generateContent)
                            - ollama (native /api/chat, /api/tags)
                          Live model listing per provider; capability flags.
+  desktop.py             Native GUI window (pywebview/WebView2; Edge
+                         app-mode fallback on Linux). No terminal.
   tools.py               Tool registry + JSON schemas + guarded dispatch.
   computer.py            Apps, shell (PowerShell/CMD), VS Code.
   computer_use/          Computer Use Runtime (independent, Sky-like):
@@ -63,9 +65,12 @@ tests/test_operator.py   Provider shapes, catalog, fallback, permissions,
 ## Execution flow
 
 1. Instruction arrives (UI or CLI) → queued task.
-2. Planner: selected model produces JSON steps from real tool schemas;
-   if no provider is reachable, the deterministic local planner handles
-   known request shapes and says so.
+2. Planner: with a configured provider key, the selected model produces
+   JSON steps from real tool schemas (local planner as fallback). With
+   no key configured, the deterministic local planner runs first — it
+   recognizes natural Persian/English desktop requests with no network
+   attempt — and only unrecognized instructions try keyless local
+   endpoints (Ollama/FreeLLMAPI).
 3. Each step passes the permission gate; destructive/install/privileged
    steps pause for explicit user approval.
 4. Tool executes; result is observed and logged; verification steps

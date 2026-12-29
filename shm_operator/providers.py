@@ -24,6 +24,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 from .config import ProviderConfig, Settings
+from .livedub import discover_models, livedub_status, shared_server
 from .secrets import SecretStore, redact
 
 
@@ -211,9 +212,11 @@ def messages_need_vision(messages: list[dict]) -> bool:
 
 class ProviderAdapter:
     def __init__(self, cfg: ProviderConfig, secrets: SecretStore, transport=None,
-                 get_transport=None, stream_transport=None):
+                 get_transport=None, stream_transport=None,
+                 livedub_server=None):
         self.cfg = cfg
         self.secrets = secrets
+        self.livedub_server = livedub_server
         self.transport = transport or _http_json  # injectable for tests
         self.get_transport = get_transport or _http_get
         self.stream_transport = stream_transport or _http_stream
@@ -268,6 +271,8 @@ class ProviderAdapter:
             return self._gemini(messages, tools, model)
         if kind == "ollama":
             return self._ollama(messages, tools, model)
+        if kind == "livedub":
+            return self._livedub(messages, tools, model)
         raise ProviderError(f"unknown provider kind: {kind}", provider=self.cfg.id)
 
     def chat_stream(self, messages: list[dict], tools: list[dict] | None = None,
@@ -280,7 +285,7 @@ class ProviderAdapter:
                 "supporting streaming", provider=self.cfg.id)
         self._check_capabilities(messages, tools)
         kind = self.cfg.kind
-        if kind in ("openai", "openai-compatible"):
+        if kind in ("openai", "openai-compatible", "livedub"):
             payload, url, headers = self._openai_payload(messages, tools, model)
             payload["stream"] = True
             for data in self._sse(url, payload, headers):
@@ -356,6 +361,13 @@ class ProviderAdapter:
         per-model capabilities when the provider reports them."""
         base = self.cfg.base_url.rstrip("/")
         kind = self.cfg.kind
+        if kind == "livedub":
+            return [{"id": m["id"], "capabilities": {
+                        "text": True, "vision": False, "tools": False,
+                        "streaming": True},
+                     "context_tokens": self.cfg.context_tokens,
+                     "size_bytes": m["size_bytes"], "path": m["path"]}
+                    for m in discover_models()]
         if kind == "ollama":
             data = self.get_transport(f"{base}/api/tags", {})
             out = []
@@ -463,7 +475,10 @@ class ProviderAdapter:
         payload: dict = {"model": model, "messages": wire}
         if tools:
             payload["tools"] = [{"type": "function", "function": t} for t in tools]
-        url = f"{self.cfg.base_url.rstrip('/')}/chat/completions"
+        base = self.cfg.base_url.rstrip("/")
+        if self.cfg.kind == "livedub":
+            base, payload["model"] = self._livedub_base(model)
+        url = f"{base}/chat/completions"
         return payload, url, self._bearer_headers()
 
     def _openai(self, messages, tools, model) -> ChatResult:
@@ -485,6 +500,38 @@ class ProviderAdapter:
                 args = {}
             calls.append(ToolCall(tc.get("id", ""), fn.get("name", ""), args))
         return ChatResult(msg.get("content") or "", self.cfg.id, model, calls, data)
+
+    # --- LiveDub local models (same path, no download) ---
+    def _livedub_base(self, model):
+        """(base_url, model_id) of the warm LiveDub llama-server.
+
+        The model file stays in LiveDub's folder and is served in
+        place; a missing model/binary is a plain error, never a
+        download. With an injected transport (tests) no process is
+        started and the configured base URL is used as-is.
+        """
+        server = self.livedub_server
+        if server is None and self.transport is _http_json:
+            server = shared_server()
+        if server is None:
+            return self.cfg.base_url.rstrip("/"), model
+        try:
+            base = server.base_url(model)
+            picked = server.pick_model(model)
+        except RuntimeError as exc:
+            raise ProviderError(str(exc), provider=self.cfg.id) from exc
+        return base, (picked["id"] if picked else model)
+
+    def _livedub(self, messages, tools, model) -> ChatResult:
+        payload, url, headers = self._openai_payload(messages, tools, model)
+        data = self.transport(url, payload, headers)
+        try:
+            msg = data["choices"][0]["message"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ProviderError(f"unexpected response: {str(data)[:300]}",
+                                provider=self.cfg.id) from exc
+        return ChatResult(msg.get("content") or "", self.cfg.id,
+                          payload["model"], [], data)
 
     # --- Anthropic ---
     def _anthropic_payload(self, messages, tools, model):
@@ -697,20 +744,41 @@ class ProviderRouter:
     first, honoring Retry-After."""
 
     def __init__(self, settings: Settings, secrets: SecretStore, transport=None,
-                 get_transport=None, stream_transport=None):
+                 get_transport=None, stream_transport=None,
+                 livedub_server=None):
         self.settings = settings
         self.secrets = secrets
         self.transport = transport
         self.get_transport = get_transport
         self.stream_transport = stream_transport
+        self.livedub_server = livedub_server
         self.sleep = time.sleep  # injectable for tests
+
+    def has_configured_provider(self, provider_id=None, role=None,
+                                include_livedub=True) -> bool:
+        """True when a provider in try-order has an API key configured.
+        Keyless local endpoints (Ollama, FreeLLMAPI) do not count: they
+        may not even be running, so local work must not depend on them."""
+        for pid, _model in self._order(provider_id, None, role):
+            cfg = self.settings.provider(pid)
+            if cfg is None or not cfg.enabled:
+                continue
+            if cfg.api_key_env and self.secrets.get(cfg.id, cfg.api_key_env):
+                return True
+            # LiveDub models already on disk are a real configured
+            # local provider (same path, no download).
+            if include_livedub and cfg.kind == "livedub" \
+                    and livedub_status()["ready"]:
+                return True
+        return False
 
     def adapter(self, provider_id: str) -> ProviderAdapter:
         cfg = self.settings.provider(provider_id)
         if cfg is None:
             raise ProviderError(f"unknown provider: {provider_id}")
         return ProviderAdapter(cfg, self.secrets, self.transport,
-                               self.get_transport, self.stream_transport)
+                               self.get_transport, self.stream_transport,
+                               livedub_server=self.livedub_server)
 
     def _order(self, provider_id, model, role):
         """[(provider_id, model_or_None), ...] in try order."""
@@ -733,6 +801,15 @@ class ProviderRouter:
         # through the whole catalog; keyless local endpoints still run.
         if cfg.api_key_env and not self.secrets.get(cfg.id, cfg.api_key_env):
             errors.append(f"{cfg.id}: no API key configured")
+            return False
+        if cfg.kind == "livedub" and self.transport is None \
+                and self.livedub_server is None \
+                and not livedub_status()["ready"]:
+            # Skip fast instead of failing through a server start;
+            # nothing is downloaded to make it ready.
+            errors.append(f"{cfg.id}: no LiveDub model installed "
+                          "(reuses ~/.shm-livdub/models, downloads "
+                          "nothing)")
             return False
         if tools and not cfg.supports_tools:
             errors.append(f"{cfg.id}: tool calling not supported by "

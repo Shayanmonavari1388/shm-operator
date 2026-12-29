@@ -7,7 +7,40 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
+
+- **Real desktop application window.** Launching Sh.M Operator now opens
+  its own GUI window (Edge WebView2 on Windows, WKWebView on macOS via
+  pywebview; Chromium/Edge app-mode window on Linux) — no terminal, no
+  browser tab, no URL or token printed. The Windows build is a GUI
+  executable (`console=False`) with the product icon and taskbar
+  identity; terminal commands moved to the companion
+  `ShM-Operator-CLI.exe`. Closing the window stops the local server
+  (asking first while a task runs); a second launch reuses the running
+  instance; `--browser` and `--server` keep the old modes explicitly.
+- **Local work with no provider.** With no API key configured, planning
+  goes to the expanded local planner first — no network attempt, no
+  "planning failed". Natural Persian and English instructions are
+  recognized: open/close apps («ماشین حساب رو باز کن»), Notepad writing
+  («نوت‌پد رو باز کن و بنویس سلام»), sites («گوگل رو باز کن»),
+  screenshots, window lists, files/folders, commands
+  («دستور ipconfig رو اجرا کن»), clipboard, memory, greetings and help.
+  Chat answers locally too, the UI shows "local · no provider key"
+  instead of a phantom provider, and unrecognized instructions get
+  friendly bilingual guidance with examples instead of a raw provider
+  error.
+- **LiveDub local models reused, no download.** Operator discovers the
+  GGUF language models Sh.M LiveDub already installed in
+  `~/.shm-livdub/models` (same path, read-only, recognised from the
+  files even without `installed.json`) and serves the largest one in
+  place with LiveDub's own `llama-server` from `<models>/bin` as the
+  default local provider (`livedub`, model `auto`). Chat and free-form
+  planning work offline with no copy and no second download; known
+  local requests still run instantly through the local planner. When
+  LiveDub or its models are absent the provider is skipped with a plain
+  reason — Operator downloads nothing.
 
 - Professional Windows installer (Inno Setup): FA/EN license and welcome
   pages, per-user install without admin rights, desktop shortcut on by
@@ -53,11 +86,6 @@ follow [Semantic Versioning](https://semver.org/).
 - Inbound OpenAI-compatible /v1 endpoint and A2A agent card so other
   agents can connect to Operator.
 
-### Fixed
-
-- Windows CI: temp-directory cleanup no longer fails on open SQLite files (Store.close() added), and the delegate test uses a muse.bat fake on Windows.
-- Real Operator icon as favicon, header logo and served /icon.png.
-
 ## [0.1.0] - 2026-12-28
 
 ### Added
@@ -83,6 +111,6 @@ follow [Semantic Versioning](https://semver.org/).
   (honestly labeled).
 - Windows acceptance command: `python -m shm_operator acceptance`.
 
-[Unreleased]: https://github.com/Shayanmonavari1388/shm-operator/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/Shayanmonavari1388/shm-operator/compare/v0.1.0...v0.1.1
+[Unreleased]: https://github.com/shayanmonavari1388/shm-operator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/shayanmonavari1388/shm-operator/releases/tag/v0.2.0
 [0.1.0]: https://github.com/shayanmonavari1388/shm-operator/releases/tag/v0.1.0

@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-PROVIDER_KINDS = {"openai", "anthropic", "gemini", "ollama",
+PROVIDER_KINDS = {"openai", "anthropic", "gemini", "ollama", "livedub",
                   "openai-compatible", "responses", "anthropic-compatible"}
 PROVIDER_CATEGORIES = {"provider", "aggregator", "local", "custom"}
 MODEL_ROLES = ("planning", "execution", "coding", "vision", "verification")
@@ -109,7 +109,8 @@ class ProviderConfig:
             "vision": self.supports_vision,
             "streaming": self.supports_streaming,
             "context_tokens": self.context_tokens,
-            "local": self.kind == "ollama" or self.category == "local",
+            "local": self.kind in ("ollama", "livedub")
+                     or self.category == "local",
             "aggregator": self.category == "aggregator",
         }
 
@@ -159,6 +160,17 @@ def default_providers() -> list[ProviderConfig]:
                        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
                        "qwen-plus", "DASHSCOPE_API_KEY"),
         # --- Local ---
+        ProviderConfig("livedub", "LiveDub local models (no download)",
+                       "livedub", "http://127.0.0.1:0/v1", "auto", "",
+                       category="local", supports_tools=False,
+                       context_tokens=8192,
+                       notes="Reuses the GGUF language models Sh.M "
+                             "LiveDub already installed in "
+                             "~/.shm-livdub/models, served in place by "
+                             "LiveDub's own llama-server. Same path, "
+                             "no copy, no download. Model 'auto' picks "
+                             "the largest installed model; or type a "
+                             "LiveDub model id from the live list."),
         ProviderConfig("ollama", "Ollama (local)", "ollama", "http://127.0.0.1:11434",
                        "qwen2.5:7b", "", category="local", context_tokens=32768,
                        notes="Fully local; no key, no cloud."),
@@ -293,9 +305,10 @@ def default_providers() -> list[ProviderConfig]:
 @dataclass
 class Settings:
     providers: list[ProviderConfig] = field(default_factory=default_providers)
-    active_provider: str = "ollama"
+    active_provider: str = "livedub"
     fallback_order: list[str] = field(
-        default_factory=lambda: ["freellmapi", "openrouter", "ollama", "groq",
+        default_factory=lambda: ["livedub", "freellmapi", "openrouter",
+                                 "ollama", "groq",
                                  "gemini", "openai", "anthropic", "deepseek",
                                  "together", "fireworks", "qwen"])
     allowed_dirs: list[str] = field(default_factory=lambda: [str(Path.home())])
@@ -391,6 +404,12 @@ class Settings:
         known = {f for f in cls.__dataclass_fields__} - {"providers"}
         settings = cls(providers=providers or default_providers(),
                        **{k: v for k, v in raw.items() if k in known})
+        if settings.provider("livedub") is None:
+            preset = next(p for p in default_providers()
+                          if p.id == "livedub")
+            settings.providers.insert(0, preset)
+            if "livedub" not in settings.fallback_order:
+                settings.fallback_order.insert(0, "livedub")
         settings.sanitize()
         return settings
 

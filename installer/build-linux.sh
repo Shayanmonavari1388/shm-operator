@@ -91,7 +91,10 @@ This tar.gz: run without installing:  ./shm-operator
 Install for your user:   bash install.sh
 CLI task:                ./shm-operator task "your instruction"
 Data: ~/.local/share/shm-operator/ (settings, memory, task history)
-Note: Sh.M Operator is Windows-first. On Linux the interface, providers,
+Note: Sh.M Operator is Windows-first. On Linux the app opens a
+standalone app window via Chromium/Edge --app mode when available
+(pywebview's GTK/WebKit backend cannot be bundled reliably), else the
+browser UI. The interface, providers,
 files and shell work; Windows UI Automation and desktop control stay
 unavailable, and the Playwright browser backend is not bundled in this
 build (run from source with playwright installed if you need it).

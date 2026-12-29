@@ -14,7 +14,7 @@
 ; to an all-users install (Program Files) from the setup wizard.
 
 #define MyAppName "Sh.M Operator"
-#define MyAppVersion "0.1.1"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "Shayan Monavari (Sh.M)"
 #define MyAppURL "https://shm.shayanmonavari.ir"
 #define MyAppSiteURL "https://shayanmonavari.ir"
@@ -75,6 +75,7 @@ Source: "INFO-FA-EN.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; AppUserModelID: "ShM.Operator"
+Name: "{group}\{#MyAppName} (CLI)"; Filename: "{app}\ShM-Operator-CLI.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; AppUserModelID: "ShM.Operator"; Tasks: desktopicon
 Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; AppUserModelID: "ShM.Operator"; Tasks: startup
